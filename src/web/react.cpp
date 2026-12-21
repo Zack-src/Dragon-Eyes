@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <set>
+#include <sstream>
 
 #include "web/syntax.hpp"
 
@@ -496,6 +497,59 @@ void checkNested(TSNode function, std::string_view source, std::vector<ReactFind
 
 }  // namespace
 
+namespace {
+
+/// Balise d'un élément JSX ; « <> » pour un fragment.
+std::string_view tagOf(TSNode element, std::string_view source) {
+    const TSNode opening =
+        typeOf(element) == "jsx_self_closing_element" ? element : namedChild(element, 0);
+    const std::string_view name = textOf(field(opening, "name"), source);
+    return name.empty() ? std::string_view{"<>"} : name;
+}
+
+/// Ce qu'un élément apporte à la forme : sa place, ses attributs, ses classes. Ni textes ni
+/// valeurs, qui sont justement ce qu'on passerait en props.
+void traits(TSNode element, std::string_view source, std::string& shape) {
+    TSNode parent = ts_node_parent(element);
+    while (!ts_node_is_null(parent) && !isJsx(typeOf(parent))) parent = ts_node_parent(parent);
+    const std::string_view inside = ts_node_is_null(parent) ? "" : tagOf(parent, source);
+    const TSNode opening =
+        typeOf(element) == "jsx_self_closing_element" ? element : namedChild(element, 0);
+    std::string line = std::string(inside) + ">" + std::string(tagOf(element, source));
+    std::string classes;
+    for (const TSNode attribute : childrenOf(opening)) {
+        if (typeOf(attribute) != "jsx_attribute") continue;
+        const std::string_view name = textOf(namedChild(attribute, 0), source);
+        line += ' ' + std::string(name);
+        if (name != "className") continue;
+        walk(namedChild(attribute, 1), [&](TSNode node) {
+            if (typeOf(node) != "string_fragment") return;
+            std::istringstream words{std::string(textOf(node, source))};
+            for (std::string word; words >> word;) classes += '.' + word + '\n';
+        });
+    }
+    shape += line + '\n' + classes;
+}
+
+/// Vide pour un composant trop petit pour qu'une ressemblance veuille dire quelque chose.
+std::string shapeOf(TSNode function, std::string_view source) {
+    constexpr unsigned kEnoughElements = 8;
+    std::string shape;
+    unsigned elements = 0;
+    walk(field(function, "body"), [&](TSNode node) {
+        const std::string_view type = typeOf(node);
+        if (type != "jsx_element" && type != "jsx_self_closing_element") return;
+        // Un dessin : ce qui le distingue est dans les tracés, pas dans l'arbre.
+        const std::string_view tag = tagOf(node, source);
+        if (tag == "path" || tag == "rect" || tag == "circle" || tag == "g") return;
+        ++elements;
+        traits(node, source, shape);
+    });
+    return elements < kEnoughElements ? std::string{} : shape;
+}
+
+}  // namespace
+
 bool isComponentOrHook(std::string_view name) {
     if (isHookName(name)) return true;
     // « Carte », mais pas la constante « GET » d'une route.
@@ -514,6 +568,9 @@ std::vector<ReactFinding> inspectComponent(TSNode function, std::string_view sou
          [&](TSNode node) { checkDependencies(node, names, source, found); });
     checkNested(function, source, found);
     checkStale(function, source, found);
+    if (std::string shape = shapeOf(function, source); !shape.empty()) {
+        found.push_back({FactKind::ComponentShape, function, std::move(shape)});
+    }
     return found;
 }
 

@@ -186,9 +186,80 @@ void rawElements(const RuleContext& context, bool copies) {
     });
 }
 
+struct Component {
+    const FunctionInfo* function = nullptr;
+    std::vector<std::string_view> traits;  ///< Triés, répétitions comprises.
+    bool grouped = false;
+};
+
+/// Part des traits communs à deux composants (Jaccard, répétitions comprises).
+double likeness(const Component& left, const Component& right) {
+    std::vector<std::string_view> shared;
+    std::ranges::set_intersection(left.traits, right.traits, std::back_inserter(shared));
+    const auto all = left.traits.size() + right.traits.size() - shared.size();
+    return static_cast<double>(shared.size()) / static_cast<double>(all);
+}
+
+/// Un composant et celui qu'il contient ne sont pas deux copies.
+bool nested(const FunctionInfo& a, const FunctionInfo& b) {
+    return a.location.file == b.location.file && a.startOffset <= b.endOffset &&
+           b.startOffset <= a.endOffset;
+}
+
+std::vector<Component> componentsOf(const Project& project) {
+    std::vector<Component> components;
+    for (const auto& function : project.functions) {
+        if (isTestFile(function.location.file)) continue;
+        for (const Fact& fact : function.facts) {
+            if (fact.kind != FactKind::ComponentShape) continue;
+            Component component{&function, split(fact.detail, '\n'), false};
+            std::erase_if(component.traits, [](std::string_view t) { return t.empty(); });
+            std::ranges::sort(component.traits);
+            components.push_back(std::move(component));
+        }
+    }
+    std::ranges::sort(components, {}, [](const Component& c) {
+        return std::tie(c.function->location.file, c.function->location.line);
+    });
+    return components;
+}
+
+/// Un signalement par famille : le premier composant, et ceux qui lui ressemblent.
+void duplicateComponentRule(const RuleContext& context) {
+    const double threshold = context.number("similarity", 70) / 100.0;
+    std::vector<Component> components = componentsOf(context.project());
+    for (std::size_t i = 0; i < components.size(); ++i) {
+        if (components[i].grouped) continue;
+        const FunctionInfo& first = *components[i].function;
+        std::string others;
+        std::size_t count = 0;
+        double lowest = 1.0;
+        for (std::size_t j = i + 1; j < components.size(); ++j) {
+            const FunctionInfo& other = *components[j].function;
+            if (components[j].grouped || nested(first, other)) continue;
+            const double alike = likeness(components[i], components[j]);
+            if (alike < threshold) continue;
+            components[j].grouped = true;
+            lowest = std::min(lowest, alike);
+            ++count;
+            others += (others.empty() ? "" : ", ") + other.name + " (" + other.location.file + ":" +
+                      std::to_string(other.location.line) + ")";
+        }
+        if (count == 0) continue;
+        context.report(first.location,
+                       first.name + " a la même structure que " + others + " : " +
+                           std::to_string(static_cast<int>(lowest * 100)) + " % en commun",
+                       "En faire un seul composant, les différences passées en props", first.id);
+    }
+}
+
 }  // namespace
 
 void addComponentRules(RuleSet& rules) {
+    addRule(rules,
+            {"maint-duplicate-component", "Composants React de même structure",
+             Category::Maintainability, Severity::Info},
+            duplicateComponentRule);
     addRule(rules,
             {"maint-copied-style", "Style d'un composant partagé recopié à la main",
              Category::Maintainability, Severity::Info},
