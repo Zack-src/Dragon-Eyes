@@ -1,0 +1,4 @@
+{
+  // Alias lu sans rien exécuter.
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } },
+}
