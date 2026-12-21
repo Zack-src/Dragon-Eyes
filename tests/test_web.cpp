@@ -71,6 +71,17 @@ TEST("web : valeurs assainies ou liées, aucune injection établie") {
              static_cast<std::ptrdiff_t>(project.issues.size()));
 }
 
+TEST("web : routes Express") {
+    const Project open = scanWeb("defects");
+    CHECK_EQ(occurrences(open, "security-route-auth"), 1);
+    CHECK_EQ(occurrences(open, "security-route-limit"), 1);
+    CHECK_EQ(occurrences(open, "security-route-input"), 1);
+    // Protections héritées d'un routeur parent, d'un préfixe, d'un middleware écrit sur place.
+    const Project guarded = scanWeb("routes");
+    test::printIssues(guarded);
+    CHECK_EQ(guarded.issues.size(), std::size_t{0});
+}
+
 TEST("web : règles React") {
     const Project project = scanWeb("defects");
     CHECK_EQ(occurrences(project, "bug-hook-order"), 2);
