@@ -1,0 +1,87 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Fichiers sources">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Fichiers d%27en-tête">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="Fichiers de ressources">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="Fichiers sources\core">
+      <UniqueIdentifier>{7b37b22b-d1a4-41a6-bab7-2494d7beb927}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\dynamic">
+      <UniqueIdentifier>{38dfeaf2-39d6-4843-9ac4-d7cd31e859dc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\ui">
+      <UniqueIdentifier>{383cc196-19a6-48f0-887b-5da8cd7f2c96}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\plugin">
+      <UniqueIdentifier>{779e5f86-49ce-4d11-a27e-60c166b269e3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\platform">
+      <UniqueIdentifier>{86704aa8-c0ff-4d14-bfe0-a100df6b55d1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\utils">
+      <UniqueIdentifier>{9a8c5adc-69d3-40d0-8376-312490d21e8d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\core\parser">
+      <UniqueIdentifier>{ae474683-7ad6-4f77-93dd-d762dc9bf404}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\core\ast">
+      <UniqueIdentifier>{9375e74a-0472-4055-a00c-c6bc50c8e0a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\core\indexer">
+      <UniqueIdentifier>{d842e6e2-acaf-499c-b081-ea79e1f4df37}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\core\analyzer">
+      <UniqueIdentifier>{050e8494-983b-472b-bd6f-9fa619584403}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\core\graph">
+      <UniqueIdentifier>{fcb607d3-ca3a-4533-bb15-9170a853dba4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\dynamic\instrumentation">
+      <UniqueIdentifier>{d0ff3767-2e7f-470d-9343-1dfc51182064}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\dynamic\profiler">
+      <UniqueIdentifier>{d791b346-19d9-4bf6-b72e-c589afb353eb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\dynamic\reporter">
+      <UniqueIdentifier>{fa7e48db-fd0a-4255-9b43-8f91889bc364}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\ui\cli">
+      <UniqueIdentifier>{153e4490-4387-434f-bbcf-b9ddb9955b16}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\ui\gui">
+      <UniqueIdentifier>{2e3f11c2-5a89-4394-84ee-1e55dce20f2a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\platform\windows">
+      <UniqueIdentifier>{c19f4736-5cad-40f1-b085-9e75cea78ead}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\platform\linux">
+      <UniqueIdentifier>{f184519f-0c8d-478c-9f97-246ac4cf06b3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fichiers sources\plugin\examples">
+      <UniqueIdentifier>{f4f7b461-cb19-43ed-8b80-4a73972415cf}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp">
+      <Filter>Fichiers sources</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\cli\cli.cpp">
+      <Filter>Fichiers sources\ui\cli</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ui\cli\cli.hpp">
+      <Filter>Fichiers sources\ui\cli</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
