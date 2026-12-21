@@ -14,6 +14,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 find_package(LibClang 0.64 REQUIRED)
 find_package(Threads REQUIRED)
 include(TreeSitter)
+include(Languages)
 
 add_library(dragon_eyes_options INTERFACE)
 if(MSVC)
@@ -34,16 +35,6 @@ add_custom_command(
   COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/resources/report.html"
           "-DOUTPUT=${report_source}" -DNAME=kReportTemplate -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
   DEPENDS resources/report.html cmake/EmbedFile.cmake
-  VERBATIM)
-
-# Fiches des langages du moteur générique.
-set(sheet_source "${CMAKE_CURRENT_BINARY_DIR}/python_sheet.cpp")
-add_custom_command(
-  OUTPUT "${sheet_source}"
-  COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/resources/languages/python.json"
-          "-DOUTPUT=${sheet_source}" -DNAME=kPythonSheet -P
-          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
-  DEPENDS resources/languages/python.json cmake/EmbedFile.cmake
   VERBATIM)
 
 # Analyse dynamique : mesure propre à chaque système, et agent chargé dans le programme mesuré.
@@ -127,7 +118,7 @@ add_library(
   src/web/web_lexer.cpp
   src/web/web_parser.cpp
   "${report_source}"
-  "${sheet_source}")
+  ${sheet_sources})
 target_include_directories(dragon_eyes_core PUBLIC src)
 target_include_directories(dragon_eyes_core SYSTEM PUBLIC third_party)
 target_compile_definitions(
@@ -201,7 +192,7 @@ if(LibClang_RESOURCE_DIR)
 endif()
 install(FILES "${tree_sitter_SOURCE_DIR}/LICENSE" RENAME tree-sitter.txt
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dragon-eyes)
-foreach(grammar javascript typescript python)
+foreach(grammar javascript typescript)
   install(FILES "${tree_sitter_${grammar}_SOURCE_DIR}/LICENSE" RENAME tree-sitter-${grammar}.txt
           DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dragon-eyes)
 endforeach()

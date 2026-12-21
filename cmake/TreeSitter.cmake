@@ -20,9 +20,6 @@ fetch_tree_sitter(tree_sitter_javascript tree-sitter-javascript 0.25.0
 fetch_tree_sitter(tree_sitter_typescript tree-sitter-typescript 0.23.2
                   2c4ce711ae8d1218a3b2f899189298159d672870b5b34dff5d937bed2f3e8983)
 
-fetch_tree_sitter(tree_sitter_python tree-sitter-python 0.25.0
-                  4609a3665a620e117acf795ff01b9e965880f81745f287a16336f4ca86cf270c)
-
 set(typescript "${tree_sitter_typescript_SOURCE_DIR}")
 add_library(
   dragon_eyes_grammars STATIC
@@ -32,9 +29,7 @@ add_library(
   "${typescript}/typescript/src/parser.c"
   "${typescript}/typescript/src/scanner.c"
   "${typescript}/tsx/src/parser.c"
-  "${typescript}/tsx/src/scanner.c"
-  "${tree_sitter_python_SOURCE_DIR}/src/parser.c"
-  "${tree_sitter_python_SOURCE_DIR}/src/scanner.c")
+  "${typescript}/tsx/src/scanner.c")
 set_target_properties(dragon_eyes_grammars PROPERTIES C_STANDARD 11)
 target_include_directories(dragon_eyes_grammars SYSTEM PUBLIC "${tree_sitter_SOURCE_DIR}/lib/include")
 target_include_directories(dragon_eyes_grammars PRIVATE "${tree_sitter_SOURCE_DIR}/lib/src")
