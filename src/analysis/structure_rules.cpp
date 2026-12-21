@@ -204,7 +204,8 @@ void mutableGlobalRule(const RuleContext& context) {
     }
     for (const auto& global : context.project().globals) {
         const auto it = writers.find(global.id);
-        if (global.isConst || it == writers.end()) continue;
+        const bool testing = isAuxiliary(global.location.file);
+        if (global.isConst || testing || it == writers.end()) continue;
         context.report(global.location,
                        "Variable globale « " + global.qualifiedName + " » modifiée par " +
                            std::to_string(it->second.size()) + " fonction(s), dont " +

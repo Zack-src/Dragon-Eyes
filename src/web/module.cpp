@@ -44,14 +44,34 @@ bool isWrapper(std::string_view callee) {
     return names.contains(callee);
 }
 
+/// Vrai si une attente ne sert pas de condition : « if (await run()) » attend un succès ou un
+/// échec, ce qui suppose les erreurs déjà rattrapées.
+bool awaitsOutsideTests(TSNode function) {
+    std::vector<TSNode> pending{field(function, "body")};
+    while (!pending.empty()) {
+        const TSNode node = pending.back();
+        pending.pop_back();
+        if (typeOf(node) == "await_expression") {
+            TSNode up = ts_node_parent(node);
+            if (typeOf(up) != "parenthesized_expression" ||
+                typeOf(ts_node_parent(up)) != "if_statement") {
+                return true;
+            }
+        }
+        for (const TSNode child : childrenOf(node)) pending.push_back(child);
+    }
+    return false;
+}
+
 /// Fonction async sans try à la racine de son corps : son échec remonte à l'appelant.
 bool leaksErrors(TSNode function) {
     const bool async = std::ranges::any_of(
         childrenOf(function), [](TSNode child) { return typeOf(child) == "async"; });
     if (!async) return false;
-    return std::ranges::none_of(childrenOf(field(function, "body")), [](TSNode statement) {
-        return typeOf(statement) == "try_statement";
-    });
+    const bool guarded = std::ranges::any_of(
+        childrenOf(field(function, "body")),
+        [](TSNode statement) { return typeOf(statement) == "try_statement"; });
+    return !guarded && awaitsOutsideTests(function);
 }
 
 bool isClassMember(std::string_view type, std::string_view parent) {
@@ -354,6 +374,9 @@ public:
         module_.broken = ts_node_has_error(root);
         Unit top;
         visit(root, top, 0);
+        // La preuve coûte : seuls les fichiers qui assemblent des requêtes, ou qui appellent,
+        // la méritent, et l'arbre doit être lu en entier.
+        if (!module_.broken) module_.proofs = proveQueries(root, code_, queries_);
         markUnusedImports();
         markExports();
         return std::move(module_);
@@ -402,7 +425,8 @@ private:
     void inspect(TSNode node, std::string_view type, Unit& unit) {
         if (type == "variable_declarator") declarator(node, unit);
         if (type == "assignment_expression" || type == "augmented_assignment_expression") {
-            write(field(node, "left"), unit);
+            const std::string_view op = source_.raw(field(node, "operator"));
+            if (op != "?\?=" && op != "||=") write(field(node, "left"), unit);
             imports_.commonJsExport(node);
         }
         if (type == "update_expression") write(field(node, "argument"), unit);
@@ -419,6 +443,7 @@ private:
                    binding->second.specifier.ends_with("child_process");
         }};
         for (Finding& finding : inspectSecurity(node, scope)) {
+            if (finding.kind == FactKind::ConcatenatedQuery) queries_.push_back(node);
             addFact({finding.kind, source_.at(node), std::move(finding.detail), unit.loopDepth},
                     unit);
         }
@@ -663,6 +688,7 @@ private:
     Imports imports_;
     std::set<std::string> used_;
     std::set<std::string> constants_;
+    std::vector<TSNode> queries_;
 };
 
 }  // namespace
