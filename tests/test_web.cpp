@@ -1,34 +1,25 @@
 // Frontal web : JavaScript, TypeScript et JSX.
 #include <algorithm>
 
-#include "analysis/engine.hpp"
+#include "scan_helpers.hpp"
 #include "test.hpp"
 #include "util/files.hpp"
 #include "web/web_parser.hpp"
 
 using namespace dragon_eyes;
 
+using test::occurrences;
+
 namespace {
 
 Project scanWeb(const std::string& fixture) {
-    const Config config;
-    Project project;
-    project.name = fixture;
-    project.root = toUtf8(fromUtf8(std::string(FIXTURES "/web/") + fixture));
-    std::vector<std::string> notes;
-    parseWebSources(findWebSources(fromUtf8(project.root), config), config, project, notes);
-    analyze(project, builtinRules(), config);
-    return project;
+    return test::scanWith("web/" + fixture, findWebSources, parseWebSources);
 }
 
 bool reported(const Project& project, const std::string& rule, const std::string& file) {
     return std::ranges::any_of(project.issues, [&](const Issue& issue) {
         return issue.ruleId == rule && issue.location.file == file;
     });
-}
-
-auto count(const Project& project, const std::string& rule) {
-    return std::ranges::count(project.issues, rule, &Issue::ruleId);
 }
 
 }  // namespace
@@ -51,29 +42,26 @@ TEST("web : défauts repérés") {
 
 TEST("web : failles repérées") {
     const Project project = scanWeb("defects");
-    CHECK_EQ(count(project, "security-sql-concat"), 3);
-    CHECK_EQ(count(project, "security-shell-command"), 1);
-    CHECK_EQ(count(project, "security-dynamic-code"), 1);
-    CHECK_EQ(count(project, "security-xss"), 2);
-    CHECK_EQ(count(project, "bug-missing-await"), 1);
+    CHECK_EQ(occurrences(project, "security-sql-concat"), 3);
+    CHECK_EQ(occurrences(project, "security-shell-command"), 1);
+    CHECK_EQ(occurrences(project, "security-dynamic-code"), 1);
+    CHECK_EQ(occurrences(project, "security-xss"), 2);
+    CHECK_EQ(occurrences(project, "bug-missing-await"), 1);
 }
 
 TEST("web : règles React") {
     const Project project = scanWeb("defects");
-    CHECK_EQ(count(project, "bug-hook-order"), 2);
-    CHECK_EQ(count(project, "bug-effect-deps"), 1);
-    CHECK_EQ(count(project, "bug-async-effect"), 1);
-    CHECK_EQ(count(project, "bug-missing-key"), 1);
-    CHECK_EQ(count(project, "bug-index-key"), 1);
-    CHECK_EQ(count(project, "perf-nested-component"), 1);
+    CHECK_EQ(occurrences(project, "bug-hook-order"), 2);
+    CHECK_EQ(occurrences(project, "bug-effect-deps"), 1);
+    CHECK_EQ(occurrences(project, "bug-async-effect"), 1);
+    CHECK_EQ(occurrences(project, "bug-missing-key"), 1);
+    CHECK_EQ(occurrences(project, "bug-index-key"), 1);
+    CHECK_EQ(occurrences(project, "perf-nested-component"), 1);
 }
 
 TEST("web : code correct sans signalement") {
     const Project project = scanWeb("clean");
-    for (const Issue& issue : project.issues) {
-        std::cerr << "  " << issue.location.file << ':' << issue.location.line << ' '
-                  << issue.ruleId << ' ' << issue.message << '\n';
-    }
+    test::printIssues(project);
     CHECK(project.issues.empty());
     CHECK_EQ(project.files.size(), std::size_t{7});  // Sans dist/.
     CHECK_EQ(project.incompleteUnits, std::size_t{0});
