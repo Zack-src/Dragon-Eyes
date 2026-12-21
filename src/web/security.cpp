@@ -38,6 +38,26 @@ bool iteratesLiterals(TSNode use, const SecurityScope& scope) {
 
 bool isSafe(TSNode value, const SecurityScope& scope, unsigned depth);
 
+/// `liste.map((ligne, i) => ...)` : le deuxième paramètre est un rang, donc un nombre.
+bool isPosition(TSNode use, const SecurityScope& scope) {
+    const std::string_view name = textOf(use, scope.source);
+    for (TSNode node = ts_node_parent(use); !ts_node_is_null(node); node = ts_node_parent(node)) {
+        const TSNode parameters = field(node, "parameters");
+        if (ts_node_is_null(parameters)) continue;
+        const TSNode call = ts_node_parent(ts_node_parent(node));
+        const std::string_view method =
+            textOf(field(field(call, "function"), "property"), scope.source);
+        if (method != "map" && method != "forEach" && method != "flatMap" && method != "filter" &&
+            method != "from") {
+            continue;
+        }
+        const TSNode second = namedChild(parameters, 1);
+        const TSNode pattern = field(second, "pattern");
+        if (textOf(ts_node_is_null(pattern) ? second : pattern, scope.source) == name) return true;
+    }
+    return false;
+}
+
 struct Composed {
     std::string fixed;  ///< Ce qui est écrit dans le code.
     bool variable = false;
@@ -66,21 +86,25 @@ bool isSanitizer(std::string_view callee) {
 
 bool isSafeName(TSNode value, const SecurityScope& scope) {
     const std::string name(textOf(value, scope.source));
-    return isConstantName(name) || scope.constants.contains(name) || iteratesLiterals(value, scope);
+    return isConstantName(name) || scope.constants.contains(name) ||
+           iteratesLiterals(value, scope) || isPosition(value, scope);
 }
 
-/// `ids.map((_, i) => `$${i + 1}`).join()` : des emplacements pour des paramètres liés.
+/// `ids.map((_, i) => `$${i + 1}`).join()`, `Array.from(n, ...).join()` : des morceaux fixes.
 bool isPlaceholderList(TSNode call, const SecurityScope& scope, unsigned depth) {
     const TSNode join = field(call, "function");
     if (textOf(field(join, "property"), scope.source) != "join") return false;
     const TSNode map = field(join, "object");
-    if (textOf(field(field(map, "function"), "property"), scope.source) != "map") return false;
-    const TSNode each = namedChild(field(map, "arguments"), 0);
+    const std::string_view method =
+        textOf(field(field(map, "function"), "property"), scope.source);
+    if (method != "map" && method != "from") return false;
+    const TSNode each = namedChild(field(map, "arguments"), method == "from" ? 1 : 0);
     return typeOf(each) == "arrow_function" && isSafe(field(each, "body"), scope, depth + 1);
 }
 
 bool isSafeCall(TSNode call, const SecurityScope& scope, unsigned depth) {
-    return isSanitizer(textOf(field(call, "function"), scope.source)) ||
+    const std::string_view callee = textOf(field(call, "function"), scope.source);
+    return isSanitizer(callee) || scope.constants.contains(std::string(callee)) ||
            isPlaceholderList(call, scope, depth);
 }
 
@@ -104,7 +128,9 @@ bool isSafe(TSNode value, const SecurityScope& scope, unsigned depth) {
     if (type == "identifier") return isSafeName(value, scope);
     if (type == "member_expression" || type == "subscript_expression") {
         const TSNode object = field(value, "object");
-        return typeOf(object) == "identifier" && isConstantName(textOf(object, scope.source));
+        if (typeOf(object) != "identifier") return false;
+        const std::string name(textOf(object, scope.source));
+        return isConstantName(name) || scope.constants.contains(name);
     }
     if (type == "call_expression") return isSafeCall(value, scope, depth);
     if (type == "ternary_expression") {
@@ -270,6 +296,48 @@ bool isFixedText(TSNode value, const SecurityScope& scope) {
     const std::string_view type = typeOf(value);
     const bool literal = type == "string" || type == "number" || type == "template_string";
     return literal && isSafe(value, scope, 0);
+}
+
+namespace {
+
+/// « const cellule = (i: number) => `...` » : des nombres ne portent pas de code.
+bool buildsFromNumbers(TSNode value, const SecurityScope& scope) {
+    if (typeOf(value) != "arrow_function") return false;
+    const TSNode body = field(value, "body");
+    if (typeOf(body) == "statement_block") return false;
+    std::set<std::string> names = scope.constants;
+    for (const TSNode parameter : childrenOf(field(value, "parameters"))) {
+        if (!ts_node_is_named(parameter)) continue;
+        const std::string_view type = textOf(field(parameter, "type"), scope.source);
+        if (type != ": number" && type != ": boolean") return false;
+        names.emplace(textOf(field(parameter, "pattern"), scope.source));
+    }
+    return isSafe(body, {scope.source, names, scope.fromShell}, 0);
+}
+
+}  // namespace
+
+bool isFromSource(TSNode value, const SecurityScope& scope) {
+    while (typeOf(value) == "as_expression" || typeOf(value) == "satisfies_expression") {
+        value = namedChild(value, 0);
+    }
+    if (typeOf(value) == "call_expression") {
+        const std::string_view callee = textOf(field(value, "function"), scope.source);
+        // Fichiers lus à la construction, puis seulement remis en forme.
+        if (callee.starts_with("import.meta.glob")) return true;
+        const TSNode first = namedChild(field(value, "arguments"), 0);
+        if (callee == "Object.fromEntries" || callee == "Object.entries" ||
+            callee == "Object.values") {
+            return isFromSource(first, scope);
+        }
+        const TSNode function = field(value, "function");
+        return textOf(field(function, "property"), scope.source) == "map" &&
+               isFromSource(field(function, "object"), scope);
+    }
+    if (typeOf(value) == "identifier") {
+        return scope.constants.contains(std::string(textOf(value, scope.source)));
+    }
+    return buildsFromNumbers(value, scope);
 }
 
 std::vector<Finding> inspectSecurity(TSNode node, const SecurityScope& scope) {

@@ -33,4 +33,7 @@ std::vector<Finding> inspectSecurity(TSNode node, const SecurityScope& scope);
 /// Vrai si la valeur est un texte ou un nombre écrit dans le code.
 bool isFixedText(TSNode value, const SecurityScope& scope);
 
+/// Vrai si la valeur ne peut venir que du code : fichiers embarqués, ou texte bâti de nombres.
+bool isFromSource(TSNode value, const SecurityScope& scope);
+
 }  // namespace dragon_eyes::web
