@@ -384,7 +384,9 @@ void TuVisitor::diagnostics() {
         entry.isError = severity >= CXDiagnostic_Error;
         clang_disposeDiagnostic(diagnostic);
 
-        if (entry.isError) {
+        // « <fichier> » trouvé à côté de l'appelant : clang s'en plaint, mais le lit.
+        const bool recovered = entry.message.find("with <angled> include") != std::string::npos;
+        if (entry.isError && !recovered) {
             ++result_.errors;
             if (result_.firstError.empty()) {
                 result_.firstError = entry.location.file + ":" +
@@ -399,6 +401,11 @@ void TuVisitor::diagnostics() {
             result_.diagnostics.push_back(std::move(entry));
         }
     }
+    if (result_.errors == 0) return;
+    // Un code mal compris donne des types faux : « a<b, c>(d) » devient un opérateur virgule.
+    std::erase_if(result_.diagnostics, [](const CompilerDiagnostic& d) {
+        return d.flag == "-Wunused-value" || d.flag == "-Wshorten-64-to-32";
+    });
 }
 
 }  // namespace dragon_eyes

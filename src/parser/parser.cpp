@@ -49,7 +49,7 @@ std::string resourceDirectory() {
     return {};
 }
 
-TuResult parseUnit(const TranslationUnit& unit, const fs::path& root, const Config& config) {
+TuResult parseOnce(const TranslationUnit& unit, const fs::path& root, const Config& config) {
     static const std::string resources = resourceDirectory();
     std::vector<std::string> storage = unit.arguments;
     storage.insert(storage.end(), warningFlags().begin(), warningFlags().end());
@@ -76,6 +76,29 @@ TuResult parseUnit(const TranslationUnit& unit, const fs::path& root, const Conf
     }
     clang_disposeIndex(index);
     return result;
+}
+
+/// Un projet dont la configuration demande une norme trop ancienne pour son propre code (une
+/// configuration Debug oubliée, par exemple) est relu en C++20 si cela l'éclaire.
+TuResult parseUnit(const TranslationUnit& unit, const fs::path& root, const Config& config) {
+    TuResult result = parseOnce(unit, root, config);
+    if (result.errors == 0 || !config.standard.empty() || isCFile(unit.file)) return result;
+    TranslationUnit newer = unit;
+    bool older = false;
+    for (std::string& argument : newer.arguments) {
+        for (const std::string_view old : {"11", "14", "17"}) {
+            const std::string plain = "-std=c++" + std::string(old);
+            const std::string gnu = "-std=gnu++" + std::string(old);
+            if (argument != plain && argument != gnu) continue;
+            argument = argument == gnu ? "-std=gnu++20" : "-std=c++20";
+            older = true;
+        }
+    }
+    if (!older) return result;
+    TuResult retried = parseOnce(newer, root, config);
+    if (retried.failed || retried.errors >= result.errors) return result;
+    retried.newerStandard = true;
+    return retried;
 }
 
 /// Assemble les résultats partiels ; le premier arrivé fait foi pour les doublons dus aux
@@ -265,6 +288,7 @@ Project parseProject(const ProjectSources& sources, const Config& config,
 
     auto results = parseAll(sources.units, sources.root, config, progress);
     std::size_t incomplete = 0;
+    std::size_t newer = 0;
     std::string example;
     for (std::size_t i = 0; i < results.size(); ++i) {
         const std::string path = relativeTo(sources.root, sources.units[i].file);
@@ -274,7 +298,13 @@ Project parseProject(const ProjectSources& sources, const Config& config,
             ++incomplete;
             if (example.empty()) example = results[i].firstError;
         }
+        if (results[i].newerStandard) ++newer;
         merger.add(std::move(results[i]));
+    }
+    if (newer > 0) {
+        notes.push_back(std::to_string(newer) +
+                        " unité(s) lue(s) en C++20 : la norme demandée par le projet ne les "
+                        "compile pas");
     }
     project.units = results.size();
     project.incompleteUnits = incomplete;

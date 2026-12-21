@@ -25,6 +25,7 @@ struct TuResult {
     std::unordered_set<std::string> visitedFiles;
     std::size_t errors = 0;
     std::string firstError;
+    bool newerStandard = false;  ///< Relue avec une norme plus récente que demandée.
     bool failed = false;  ///< libclang n'a produit aucun AST.
 };
 

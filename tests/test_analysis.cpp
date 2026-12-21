@@ -182,3 +182,8 @@ TEST("analyse approfondie") {
     CHECK(found("core.NullDereference"));
     CHECK(found("cplusplus.NewDeleteLeaks"));
 }
+
+TEST("norme trop ancienne pour le code : relu en C++20") {
+    const Project project = scan("stale");
+    CHECK_EQ(project.incompleteUnits, std::size_t{0});
+}
