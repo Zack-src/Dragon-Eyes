@@ -228,6 +228,9 @@ public:
         : modules_(modules), resolver_(resolver) {
         for (auto& module : modules_) {
             unguarded_.insert(module.unguarded.begin(), module.unguarded.end());
+            for (std::size_t i = 0; i < module.flows.size(); ++i) {
+                layouts_.emplace(module.functions[i].id, &module.flows[i].parameters);
+            }
             for (auto& include : module.file.includes) {
                 resolver_.resolve(module.file.path, include);
             }
@@ -247,6 +250,7 @@ public:
                     call.onSelf = reference.object == "this";
                     call.discarded = reference.discarded && unguarded_.contains(target.id);
                 });
+            for (std::size_t i = 0; i < module.flows.size(); ++i) linkFlow(module, i);
             for (const auto& [position, name] : module.bases) {
                 if (const ClassInfo* base = findClass(module, name)) {
                     module.classes[position].bases.push_back({base->id, base->name, false});
@@ -256,6 +260,24 @@ public:
     }
 
 private:
+    /// Désigne la cible de chaque appel du flux et range ses arguments selon ses paramètres.
+    void linkFlow(web::Module& module, std::size_t index) const {
+        FunctionInfo& function = module.functions[index];
+        web::FunctionFlow& flow = module.flows[index];
+        for (std::size_t i = 0; i < flow.pending.size(); ++i) {
+            const web::PendingCall& pending = flow.pending[i];
+            const web::Reference reference{pending.object, pending.name, {}, 0, true, false};
+            const Targets found = targets(module, &function, reference);
+            if (found.empty()) continue;
+            const auto layout = layouts_.find(found.front()->id);
+            if (layout == layouts_.end()) continue;
+            flow.flow.calls[i].calleeId = found.front()->id;
+            flow.flow.calls[i].arguments = web::argumentsFor(pending, *layout->second);
+        }
+        web::settleUnknownCalls(flow);
+        function.flow = std::move(flow.flow);
+    }
+
     /// Module d'où vient le nom local, ou nul.
     const web::Module* source(const web::Module& module, const web::Binding& binding) const {
         for (const auto& include : module.file.includes) {
@@ -326,6 +348,7 @@ private:
     const Resolver& resolver_;
     std::unordered_multimap<std::string, const FunctionInfo*> local_;
     std::set<std::string> unguarded_;
+    std::unordered_map<std::string, const std::vector<std::vector<std::string>>*> layouts_;
 };
 
 }  // namespace
