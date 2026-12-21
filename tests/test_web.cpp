@@ -137,6 +137,21 @@ TEST("web : abonnements, erreurs avalées, mutations et attentes en série") {
     CHECK_EQ(occurrences(project, "perf-sequential-await"), 1);
 }
 
+TEST("web : requêtes du front face aux routes du serveur") {
+    const Project project = scanWeb("api");
+    test::printIssues(project);
+    // Seul client/broken.js est en faute : le reste est juste, ou impossible à juger.
+    CHECK_EQ(occurrences(project, "bug-api-route"), 2);
+    CHECK_EQ(occurrences(project, "bug-api-method"), 2);
+    CHECK_EQ(occurrences(project, "bug-api-body"), 1);
+    CHECK(std::ranges::all_of(project.issues, [](const Issue& issue) {
+        return !issue.ruleId.starts_with("bug-api-") || issue.location.file == "client/broken.js";
+    }));
+    // Sans aucune route dans le projet, rien à dire.
+    const Project front = scanWeb("api/client");
+    CHECK_EQ(occurrences(front, "bug-api-route"), 0);
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
