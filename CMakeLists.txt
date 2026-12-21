@@ -124,6 +124,7 @@ add_library(
   src/web/route_check.cpp
   src/web/routes.cpp
   src/web/security.cpp
+  src/web/subscriptions.cpp
   src/web/syntax.cpp
   src/web/web_lexer.cpp
   src/web/web_parser.cpp

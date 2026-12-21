@@ -4,6 +4,7 @@
 #include <set>
 
 #include "util/files.hpp"
+#include "web/habits.hpp"
 #include "web/react.hpp"
 #include "web/security.hpp"
 #include "web/syntax.hpp"
@@ -545,6 +546,7 @@ private:
     void react(TSNode node, const Unit& unit) {
         if (typeOf(node) != "call_expression") return;
         addFindings(inspectReactCall(node, code_), unit);
+        addFindings(inspectSubscriptions(node, code_), unit);
     }
 
     void addFindings(const std::vector<ReactFinding>& findings, const Unit& unit) {

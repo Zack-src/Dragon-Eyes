@@ -155,6 +155,9 @@ constexpr FactRule kFactRules[] = {
      Category::Security, Severity::Info,
      "{} : les essais sont comptés par adresse, pas par compte",
      "Compter aussi les échecs par nom d'utilisateur : un attaquant change d'adresse"},
+    {FactKind::UncleanedSubscription, "bug-effect-cleanup", "Abonnement sans nettoyage",
+     Category::Bug, Severity::Warning, "Abonnement jamais retiré : {}",
+     "Rendre depuis l'effet une fonction qui appelle removeEventListener() ou clearInterval()"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {
