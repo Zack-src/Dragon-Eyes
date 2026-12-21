@@ -1,7 +1,6 @@
 #include "project/schema.hpp"
 
 #include <algorithm>
-#include <iterator>
 #include <set>
 #include <span>
 
@@ -115,35 +114,45 @@ void readStatement(Words statement, Project& project) {
     }
 }
 
+bool isConstraint(const std::string& word) {
+    static const std::set<std::string> words{"constraint", "unique",  "primary", "foreign",
+                                             "check",      "key",     "index",   "exclude",
+                                             "fulltext",   "spatial", "period"};
+    return words.contains(word);
+}
+
+/// « create table t (...) » : le premier mot de chaque ligne qui n'est pas une contrainte.
+void createdColumns(Words statement, std::set<std::string>& columns) {
+    const Words body = inside(statement.first(std::min(find(statement, ";"), statement.size())));
+    if (body.empty()) columns.insert("*");  // « create table t as select », « like »...
+    for (const Words item : splitTop(body, ",")) {
+        if (item.empty()) continue;
+        const std::string& first = item.front().text;
+        if (first == "like" || first == "[") columns.insert("*");
+        if (!isConstraint(first)) columns.insert(first);
+    }
+}
+
+/// Les formes d'« alter » sont trop variées : tous ses mots sont tenus pour des colonnes.
+void alteredColumns(Words statement, std::set<std::string>& columns) {
+    for (std::size_t i = 2; i < statement.size(); ++i) {
+        if (is(statement, i, ";") || is(statement, i, "create") || is(statement, i, "alter")) break;
+        columns.insert(statement[i].text);
+    }
+}
+
 /// Colonnes des tables créées. Une liste trop longue est sans risque, une liste incomplète
 /// ferait signaler à tort : au moindre doute, « * ».
 void readColumns(Words words, Project& project) {
-    static constexpr std::string_view kConstraints[]{"constraint", "unique",  "primary", "foreign",
-                                                     "check",      "key",     "index",   "exclude",
-                                                     "fulltext",   "spatial", "period"};
     for (std::size_t i = 0; i + 2 < words.size(); ++i) {
-        const bool creates = is(words, i, "create") && is(words, i + 1, "table");
-        if (!creates && !(is(words, i, "alter") && is(words, i + 1, "table"))) continue;
+        const bool creates = is(words, i, "create");
+        if ((!creates && !is(words, i, "alter")) || !is(words, i + 1, "table")) continue;
         const Words statement = words.subspan(i);
         std::set<std::string>& columns = project.tableColumns[tableName(statement, 2)];
         if (creates) {
-            const Words body = inside(statement.first(std::min(find(statement, ";"), statement.size())));
-            if (body.empty()) columns.insert("*");  // « create table t as select », « like »...
-            for (const Words item : splitTop(body, ",")) {
-                if (item.empty()) continue;
-                const std::string& first = item.front().text;
-                if (first == "like" || first == "[") columns.insert("*");
-                if (std::ranges::find(kConstraints, first) == std::end(kConstraints)) {
-                    columns.insert(first);
-                }
-            }
-            continue;
-        }
-        // Les formes d'« alter » sont trop variées : tous ses mots sont tenus pour des colonnes.
-        for (std::size_t j = 2; j < statement.size() && !is(statement, j, ";") &&
-                                !is(statement, j, "create") && !is(statement, j, "alter");
-             ++j) {
-            columns.insert(statement[j].text);
+            createdColumns(statement, columns);
+        } else {
+            alteredColumns(statement, columns);
         }
     }
 }

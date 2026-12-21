@@ -60,12 +60,14 @@ add_library(
   src/analysis/component_rules.cpp
   src/analysis/fact_rules.cpp
   src/analysis/include_rules.cpp
+src/analysis/loop_rules.cpp
   src/analysis/practice_rules.cpp
   src/analysis/profile_rules.cpp
   src/analysis/account_rules.cpp
   src/analysis/queries.cpp
 src/analysis/query_rules.cpp
   src/analysis/schema_rules.cpp
+src/analysis/sql_source.cpp
   src/analysis/secrets.cpp
   src/analysis/standards.cpp
   src/analysis/structure_rules.cpp
