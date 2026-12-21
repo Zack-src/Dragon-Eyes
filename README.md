@@ -114,6 +114,10 @@ attributs, classes ; ni les textes ni les valeurs) sont signalés en famille
 (`maint-duplicate-component`, seuil `similarity`). Il faut au moins 8 éléments, les dessins SVG ne
 comptant pas.
 
+Un morceau d'au moins 6 éléments écrit à l'identique à plusieurs endroits (mêmes balises, attributs
+et classes) est signalé une fois, avec toutes ses copies (`maint-repeated-jsx`, seuil `elements`).
+Il est tu quand les composants entiers sont déjà signalés comme doublons.
+
 Pas encore : Svelte et Vue. Sans les
 types, les appels ne sont reliés que par les noms et les imports : un appel sur un objet
 quelconque n'apparaît pas dans le graphe.
@@ -324,6 +328,7 @@ libérée ou l'accès concurrent : règles `bug-runtime-memory`, `bug-runtime-ra
 | `maint-low-cohesion` | `groups` (1), `minMethods` (6) |
 | `maint-duplicate-code` | `tokens` (80), `lines` (8) |
 | `maint-duplicate-component` | `similarity` (70) |
+| `maint-repeated-jsx` | `elements` (6) |
 | `perf-struct-padding` | `bytes` (8), `percent` (20) |
 
 Pour ignorer un cas précis, dans le code, sur la ligne ou juste au-dessus :

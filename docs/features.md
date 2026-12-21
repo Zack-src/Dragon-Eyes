@@ -10,7 +10,7 @@ Ordre proposé : composant existant non utilisé, composants en double, cohéren
 | --- | --- | --- | --- |
 | ✔ | Élément en dur alors qu'un composant existe (fait : `maint-raw-element`) | `<button>` brut alors que `Button.tsx` existe (DeepAdmin : 67 `<button>` et 5 `<input>`, pas forcément tous à remplacer) | M |
 | ✔ | Composants en double (fait : `maint-duplicate-component`) | Même arbre JSX et mêmes props à quelques valeurs près, avec les props à extraire | M |
-| ★ | Bloc JSX répété | Structure recopiée entre pages : « extraire un composant » | M |
+| ✔ | Bloc JSX répété (fait : `maint-repeated-jsx`) | Structure recopiée entre pages : « extraire un composant » | M |
 | | Hook en double | Même enchaînement `useState`, `useEffect` et requête dans plusieurs composants | M |
 | | Fonction utilitaire réécrite | Fonction locale équivalente à une fonction de `utils/` | M |
 | | Suite de classes CSS répétée | Même longue `className` partout | P |
