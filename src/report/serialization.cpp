@@ -61,7 +61,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM(FactKind,
                               {FactKind::SharedLoginLimit, "shared-login-limit"},
                                  {FactKind::RawElement, "raw-element"},
                                  {FactKind::StyleVariant, "style-variant"},
-                                 {FactKind::ComponentShape, "component-shape"}})
+                                 {FactKind::ComponentShape, "component-shape"},
+                                 {FactKind::JsxBlock, "jsx-block"}})
 
 NLOHMANN_JSON_SERIALIZE_ENUM(ThreadContext, {{ThreadContext::None, "none"},
                                              {ThreadContext::Overlap, "overlap"},

@@ -5,6 +5,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 #include "analysis/rules.hpp"
 #include "util/files.hpp"
@@ -224,38 +225,146 @@ std::vector<Component> componentsOf(const Project& project) {
     return components;
 }
 
-/// Un signalement par famille : le premier composant, et ceux qui lui ressemblent.
-void duplicateComponentRule(const RuleContext& context) {
-    const double threshold = context.number("similarity", 70) / 100.0;
-    std::vector<Component> components = componentsOf(context.project());
+struct Family {
+    const FunctionInfo* first = nullptr;
+    std::vector<const FunctionInfo*> others;
+    double lowest = 1.0;  ///< Ressemblance du moins proche au premier.
+};
+
+/// Chaque composant rejoint la famille du premier auquel il ressemble assez.
+std::vector<Family> familiesOf(const Project& project, double threshold) {
+    std::vector<Component> components = componentsOf(project);
+    std::vector<Family> families;
     for (std::size_t i = 0; i < components.size(); ++i) {
         if (components[i].grouped) continue;
-        const FunctionInfo& first = *components[i].function;
-        std::string others;
-        std::size_t count = 0;
-        double lowest = 1.0;
+        Family family{components[i].function, {}, 1.0};
+        const FunctionInfo& first = *family.first;
         for (std::size_t j = i + 1; j < components.size(); ++j) {
             const FunctionInfo& other = *components[j].function;
             if (components[j].grouped || nested(first, other)) continue;
             const double alike = likeness(components[i], components[j]);
             if (alike < threshold) continue;
             components[j].grouped = true;
-            lowest = std::min(lowest, alike);
-            ++count;
-            others += (others.empty() ? "" : ", ") + other.name + " (" + other.location.file + ":" +
-                      std::to_string(other.location.line) + ")";
+            family.lowest = std::min(family.lowest, alike);
+            family.others.push_back(&other);
         }
-        if (count == 0) continue;
-        context.report(first.location,
-                       first.name + " a la même structure que " + others + " : " +
-                           std::to_string(static_cast<int>(lowest * 100)) + " % en commun",
-                       "En faire un seul composant, les différences passées en props", first.id);
+        if (!family.others.empty()) families.push_back(std::move(family));
+    }
+    return families;
+}
+
+std::string placeOf(const std::string& file, unsigned line) {
+    return file + ":" + std::to_string(line);
+}
+
+void duplicateComponentRule(const RuleContext& context) {
+    const double threshold = context.number("similarity", 70) / 100.0;
+    for (const Family& family : familiesOf(context.project(), threshold)) {
+        std::string others;
+        for (const FunctionInfo* other : family.others) {
+            others += (others.empty() ? "" : ", ") + other->name + " (" +
+                      placeOf(other->location.file, other->location.line) + ")";
+        }
+        context.report(family.first->location,
+                       family.first->name + " a la même structure que " + others + " : " +
+                           std::to_string(static_cast<int>(family.lowest * 100)) + " % en commun",
+                       "En faire un seul composant, les différences passées en props",
+                       family.first->id);
+    }
+}
+
+struct Block {
+    Location location;
+    unsigned elements = 0;
+    unsigned endLine = 0;
+    std::string symbol;
+
+    bool contains(const Block& other) const {
+        return location.file == other.location.file && location.line <= other.location.line &&
+               other.endLine <= endLine;
+    }
+};
+
+/// Par empreinte, les endroits où le même sous-arbre est écrit.
+std::vector<std::vector<Block>> repeatedBlocks(const Project& project, unsigned minimum) {
+    std::map<std::string, std::vector<Block>> groups;
+    std::set<std::tuple<std::string, unsigned, unsigned>> seen;
+    forEachFact(project, [&](const Fact& fact, const std::string& symbol) {
+        if (fact.kind != FactKind::JsxBlock || isTestFile(fact.location.file)) return;
+        // Un composant interne est lu deux fois : seul, et dans celui qui l'entoure.
+        if (!seen.emplace(fact.location.file, fact.location.line, fact.location.column).second) {
+            return;
+        }
+        const auto parts = split(fact.detail, '\t');
+        if (parts.size() != 3) return;
+        const auto elements = static_cast<unsigned>(std::stoul(std::string(parts[1])));
+        if (elements < minimum) return;
+        groups[std::string(parts[0])].push_back(
+            {fact.location, elements, static_cast<unsigned>(std::stoul(std::string(parts[2]))),
+             symbol});
+    });
+    std::vector<std::vector<Block>> repeated;
+    for (auto& [hash, blocks] : groups) {
+        if (blocks.size() < 2) continue;
+        std::ranges::sort(blocks, {}, [](const Block& block) {
+            return std::tie(block.location.file, block.location.line);
+        });
+        repeated.push_back(std::move(blocks));
+    }
+    // Les plus gros d'abord : ce qu'ils contiennent n'a plus à être dit.
+    std::ranges::stable_sort(repeated, [](const auto& a, const auto& b) {
+        return std::tie(b.front().elements, a.front().location.file, a.front().location.line) <
+               std::tie(a.front().elements, b.front().location.file, b.front().location.line);
+    });
+    return repeated;
+}
+
+/// Vrai si toutes les copies sont dans des composants d'une même famille, déjà signalée.
+bool saidByFamily(const std::vector<Block>& blocks, const std::vector<Family>& families) {
+    const auto inside = [](const FunctionInfo* f, const Block& block) {
+        return f->location.file == block.location.file && f->location.line <= block.location.line &&
+               block.endLine <= f->endLine;
+    };
+    return std::ranges::any_of(families, [&](const Family& family) {
+        return std::ranges::all_of(blocks, [&](const Block& block) {
+            return inside(family.first, block) ||
+                   std::ranges::any_of(family.others, [&](const FunctionInfo* other) {
+                       return inside(other, block);
+                   });
+        });
+    });
+}
+
+void repeatedJsxRule(const RuleContext& context) {
+    const auto minimum = static_cast<unsigned>(context.number("elements", 6));
+    const auto families = familiesOf(context.project(), 0.7);
+    std::vector<Block> said;
+    for (auto& blocks : repeatedBlocks(context.project(), minimum)) {
+        if (saidByFamily(blocks, families)) continue;
+        std::erase_if(blocks, [&](const Block& block) {
+            return std::ranges::any_of(said, [&](const Block& s) { return s.contains(block); });
+        });
+        if (blocks.size() < 2) continue;
+        said.insert(said.end(), blocks.begin(), blocks.end());
+        std::string others;
+        for (std::size_t i = 1; i < blocks.size(); ++i) {
+            others += (others.empty() ? "" : ", ") +
+                      placeOf(blocks[i].location.file, blocks[i].location.line);
+        }
+        context.report(blocks.front().location,
+                       "Bloc JSX de " + std::to_string(blocks.front().elements) +
+                           " éléments écrit " + std::to_string(blocks.size()) + " fois, aussi en " +
+                           others,
+                       "En extraire un composant", blocks.front().symbol);
     }
 }
 
 }  // namespace
 
 void addComponentRules(RuleSet& rules) {
+    addRule(rules,
+            {"maint-repeated-jsx", "Bloc JSX recopié", Category::Maintainability, Severity::Info},
+            repeatedJsxRule);
     addRule(rules,
             {"maint-duplicate-component", "Composants React de même structure",
              Category::Maintainability, Severity::Info},

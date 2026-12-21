@@ -507,20 +507,22 @@ std::string_view tagOf(TSNode element, std::string_view source) {
     return name.empty() ? std::string_view{"<>"} : name;
 }
 
-/// Ce qu'un élément apporte à la forme : sa place, ses attributs, ses classes. Ni textes ni
-/// valeurs, qui sont justement ce qu'on passerait en props.
-void traits(TSNode element, std::string_view source, std::string& shape) {
-    TSNode parent = ts_node_parent(element);
-    while (!ts_node_is_null(parent) && !isJsx(typeOf(parent))) parent = ts_node_parent(parent);
-    const std::string_view inside = ts_node_is_null(parent) ? "" : tagOf(parent, source);
+/// Un trait de dessin SVG : ce qui distingue deux icônes est là, pas dans l'arbre.
+bool isDrawing(std::string_view tag) {
+    return tag == "path" || tag == "rect" || tag == "circle" || tag == "g";
+}
+
+/// Les attributs d'un élément et ses classes, une par ligne ; ni textes ni valeurs, qui sont
+/// justement ce qu'on passerait en props.
+std::pair<std::string, std::string> looks(TSNode element, std::string_view source) {
     const TSNode opening =
         typeOf(element) == "jsx_self_closing_element" ? element : namedChild(element, 0);
-    std::string line = std::string(inside) + ">" + std::string(tagOf(element, source));
+    std::string attributes;
     std::string classes;
     for (const TSNode attribute : childrenOf(opening)) {
         if (typeOf(attribute) != "jsx_attribute") continue;
         const std::string_view name = textOf(namedChild(attribute, 0), source);
-        line += ' ' + std::string(name);
+        attributes += ' ' + std::string(name);
         if (name != "className") continue;
         walk(namedChild(attribute, 1), [&](TSNode node) {
             if (typeOf(node) != "string_fragment") return;
@@ -528,8 +530,56 @@ void traits(TSNode element, std::string_view source, std::string& shape) {
             for (std::string word; words >> word;) classes += '.' + word + '\n';
         });
     }
-    shape += line + '\n' + classes;
+    return {attributes, classes};
 }
+
+/// Ce qu'un élément apporte à la forme d'un composant : sa place, ses attributs, ses classes.
+void traits(TSNode element, std::string_view source, std::string& shape) {
+    TSNode parent = ts_node_parent(element);
+    while (!ts_node_is_null(parent) && !isJsx(typeOf(parent))) parent = ts_node_parent(parent);
+    const std::string_view inside = ts_node_is_null(parent) ? "" : tagOf(parent, source);
+    const auto [attributes, classes] = looks(element, source);
+    shape += std::string(inside) + ">" + std::string(tagOf(element, source)) + attributes + '\n' +
+             classes;
+}
+
+/// Les sous-arbres assez gros pour mériter un composant, chacun avec son empreinte.
+class Blocks {
+public:
+    Blocks(std::string_view source, std::vector<ReactFinding>& found)
+        : source_(source), found_(found) {}
+
+    /// Forme de ce qui se trouve sous `node`, et nombre d'éléments qu'elle compte.
+    std::pair<std::string, unsigned> visit(TSNode node, unsigned depth) {
+        std::string inner;
+        unsigned elements = 0;
+        if (depth > kMaxDepth) return {inner, elements};
+        for (const TSNode child : childrenOf(node)) {
+            auto [shape, count] = visit(child, depth + 1);
+            inner += shape;
+            elements += count;
+        }
+        const std::string_view type = typeOf(node);
+        if (type != "jsx_element" && type != "jsx_self_closing_element") return {inner, elements};
+        const std::string_view tag = tagOf(node, source_);
+        if (isDrawing(tag) || tag == "svg") return {inner, elements};
+        const auto [attributes, classes] = looks(node, source_);
+        std::string shape =
+            "(" + std::string(tag) + attributes + classes + inner + ")";
+        constexpr unsigned kEnoughElements = 4;  // Le seuil de la règle est au-dessus.
+        if (++elements >= kEnoughElements) {
+            found_.push_back({FactKind::JsxBlock, node,
+                              std::to_string(std::hash<std::string>{}(shape)) + '\t' +
+                                  std::to_string(elements) + '\t' +
+                                  std::to_string(endLineOf(node))});
+        }
+        return {shape, elements};
+    }
+
+private:
+    std::string_view source_;
+    std::vector<ReactFinding>& found_;
+};
 
 /// Vide pour un composant trop petit pour qu'une ressemblance veuille dire quelque chose.
 std::string shapeOf(TSNode function, std::string_view source) {
@@ -540,8 +590,7 @@ std::string shapeOf(TSNode function, std::string_view source) {
         const std::string_view type = typeOf(node);
         if (type != "jsx_element" && type != "jsx_self_closing_element") return;
         // Un dessin : ce qui le distingue est dans les tracés, pas dans l'arbre.
-        const std::string_view tag = tagOf(node, source);
-        if (tag == "path" || tag == "rect" || tag == "circle" || tag == "g") return;
+        if (isDrawing(tagOf(node, source))) return;
         ++elements;
         traits(node, source, shape);
     });
@@ -571,6 +620,7 @@ std::vector<ReactFinding> inspectComponent(TSNode function, std::string_view sou
     if (std::string shape = shapeOf(function, source); !shape.empty()) {
         found.push_back({FactKind::ComponentShape, function, std::move(shape)});
     }
+    Blocks(source, found).visit(field(function, "body"), 0);
     return found;
 }
 
