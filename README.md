@@ -220,6 +220,22 @@ vues.
 Les trois premières lisent le SQL écrit dans le code, quel que soit le langage ; la dernière ne
 vaut que pour les routes Express. Ce sont des indices tirés des noms et de la forme des requêtes.
 
+## Exécution des requêtes
+
+- `bug-unfiltered-write` : `UPDATE` ou `DELETE` sans `WHERE`, hors tables temporaires, variables de
+  table et fonctions qui annoncent tout vider (`clear…`, `reset…`) ;
+- `perf-query-in-loop` : la même lecture exécutée pour chaque élément d'une collection (« N+1 ») ;
+- `bug-missing-transaction` : un remplacement (`DELETE` puis `INSERT`) ou des écritures dans des
+  tables liées, sans transaction. La règle se tait si le fichier ou un appelant parle de
+  transaction, si la connexion est reçue en paramètre, et en Python ;
+- `bug-unknown-column` : colonne écrite par `INSERT` ou `UPDATE` mais absente de la table telle que
+  les fichiers `.sql` la créent.
+
+Seules les requêtes écrites d'un seul tenant et exécutées telles quelles (`query`, `exec`,
+`execute`, `prepare`...) sont jugées pour les trois premières. Une requête assemblée, passée à une
+fonction maison ou bâtie par un ORM n'est pas vue, pas plus qu'une requête lancée par une fonction
+appelée dans la boucle. Tests, migrations et jeux de données sont ignorés.
+
 ## Analyse approfondie
 
 `--deep` ajoute l'exécution symbolique de clang, qui suit les chemins d'exécution pour trouver
