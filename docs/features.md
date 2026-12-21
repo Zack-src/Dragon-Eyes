@@ -54,10 +54,10 @@ Ordre proposé : composant existant non utilisé, composants en double, cohéren
 
 | Feature | Taille |
 | --- | --- |
-| Requête dans une boucle (N+1) | M |
-| `UPDATE` ou `DELETE` sans `WHERE` | P |
-| Plusieurs écritures liées sans transaction | M |
-| Colonne ou table inconnue du schéma `.sql`, index manquant | M |
+| Requête dans une boucle (N+1) (fait : `perf-query-in-loop`) | M |
+| `UPDATE` ou `DELETE` sans `WHERE` (fait : `bug-unfiltered-write`) | P |
+| Plusieurs écritures liées sans transaction (fait : `bug-missing-transaction`) | M |
+| Colonne ou table inconnue du schéma `.sql`, index manquant (fait : `bug-unknown-column` ; tables inconnues et index non faits) | M |
 
 ## 6. Confort d'utilisation
 
