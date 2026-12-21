@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <set>
+#include <unordered_map>
 
 #include "web/syntax.hpp"
 
@@ -185,15 +187,19 @@ private:
         return kUnknown;
     }
 
-    bool binds(TSNode pattern, const std::string& name) const {
-        bool found = false;
+    std::set<std::string_view> boundNames(TSNode pattern) const {
+        std::set<std::string_view> names;
         walk(pattern, [&](TSNode node) {
             const std::string_view type = typeOf(node);
-            const bool target =
-                type == "identifier" || type == "shorthand_property_identifier_pattern";
-            found = found || (target && textOf(node, source_) == name);
+            if (type == "identifier" || type == "shorthand_property_identifier_pattern") {
+                names.insert(textOf(node, source_));
+            }
         });
-        return found;
+        return names;
+    }
+
+    bool binds(TSNode pattern, const std::string& name) const {
+        return boundNames(pattern).contains(name);
     }
 
     /// `for (const [a, b] of [['x', 'y'], ...])` : la variable ne prend que ces textes.
@@ -203,7 +209,12 @@ private:
         return prove(list, depth + 1);
     }
 
-    bool declaredIn(TSNode block, const std::string& name, unsigned depth, Proof& proof) const {
+    using Names = std::unordered_map<std::string_view, std::vector<TSNode>>;
+
+    /// Valeur de la première déclaration de chaque nom du bloc.
+    const std::unordered_map<std::string_view, TSNode>& declarations(TSNode block) const {
+        const auto [slot, inserted] = declarations_.try_emplace(block.id);
+        if (!inserted) return slot->second;
         for (TSNode statement : childrenOf(block)) {
             if (typeOf(statement) == "export_statement") {
                 statement = field(statement, "declaration");
@@ -212,34 +223,56 @@ private:
             if (type != "lexical_declaration" && type != "variable_declaration") continue;
             for (const TSNode child : namedChildren(statement)) {
                 const TSNode target = field(child, "name");
-                if (typeOf(target) != "identifier" || textOf(target, source_) != name) continue;
-                const TSNode value = field(child, "value");
-                proof = ts_node_is_null(value) ? Proof{} : prove(value, depth + 1);
-                return true;
+                if (typeOf(target) != "identifier") continue;
+                slot->second.try_emplace(textOf(target, source_), field(child, "value"));
             }
         }
-        return false;
+        return slot->second;
     }
 
-    /// Ce qui est ajouté au nom après sa déclaration.
-    Proof mutations(TSNode scope, const std::string& name, unsigned depth) const {
-        Proof total;
+    bool declaredIn(TSNode block, const std::string& name, unsigned depth, Proof& proof) const {
+        const auto& known = declarations(block);
+        const auto found = known.find(name);
+        if (found == known.end()) return false;
+        const TSNode value = found->second;
+        proof = ts_node_is_null(value) ? Proof{} : prove(value, depth + 1);
+        return true;
+    }
+
+    /// Les valeurs ajoutées à chaque nom sous `scope`. Un seul parcours par bloc : un par nom
+    /// cherché rendrait l'analyse quadratique sur un gros fichier.
+    const Names& additions(TSNode scope) const {
+        const auto [slot, inserted] = additions_.try_emplace(scope.id);
+        if (!inserted) return slot->second;
+        Names& names = slot->second;
         walk(scope, [&](TSNode node) {
             const std::string_view type = typeOf(node);
             if (type == "assignment_expression" || type == "augmented_assignment_expression") {
                 TSNode target = field(node, "left");
                 while (!ts_node_is_null(field(target, "object"))) target = field(target, "object");
-                if (binds(target, name)) total.add(prove(field(node, "right"), depth + 1));
+                const TSNode value = field(node, "right");
+                for (const std::string_view name : boundNames(target)) names[name].push_back(value);
             }
             if (type != "call_expression") return;
             const TSNode callee = field(node, "function");
             const std::string_view method = textOf(field(callee, "property"), source_);
             if (method != "push" && method != "unshift" && method != "splice") return;
-            if (textOf(field(callee, "object"), source_) != name) return;
+            auto& values = names[textOf(field(callee, "object"), source_)];
             for (const TSNode each : namedChildren(field(node, "arguments"))) {
-                total.add(prove(each, depth + 1));
+                values.push_back(each);
             }
         });
+        return names;
+    }
+
+    /// Ce qui est ajouté au nom après sa déclaration.
+    Proof mutations(TSNode scope, const std::string& name, unsigned depth) const {
+        Proof total;
+        if (ts_node_is_null(scope)) return total;
+        const Names& names = additions(scope);
+        const auto found = names.find(name);
+        if (found == names.end()) return total;
+        for (const TSNode value : found->second) total.add(prove(value, depth + 1));
         return total;
     }
 
@@ -296,6 +329,9 @@ private:
 
     std::string_view source_;
     mutable unsigned steps_ = 0;
+    // Par identifiant de nœud. std::map : les références restent valables pendant la preuve.
+    mutable std::map<const void*, Names> additions_;
+    mutable std::map<const void*, std::unordered_map<std::string_view, TSNode>> declarations_;
 };
 
 ArgumentProof argumentProof(const Prover& prover, TSNode node, std::string_view source) {

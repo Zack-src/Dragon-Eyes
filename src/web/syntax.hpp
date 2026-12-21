@@ -26,12 +26,21 @@ std::vector<TSNode> childrenOf(TSNode node);
 /// Appelle `visit` sur chaque nœud sous `root`, sans récursion.
 template <typename Visit>
 void walk(TSNode root, const Visit& visit) {
+    if (ts_node_is_null(root)) return;
     std::vector<TSNode> pending{root};
+    // Un seul curseur : childrenOf() allouerait deux fois par nœud.
+    TSTreeCursor cursor = ts_tree_cursor_new(root);
+    const std::unique_ptr<TSTreeCursor, void (*)(TSTreeCursor*)> owner(&cursor,
+                                                                       ts_tree_cursor_delete);
     while (!pending.empty()) {
         const TSNode node = pending.back();
         pending.pop_back();
         visit(node);
-        for (const TSNode child : childrenOf(node)) pending.push_back(child);
+        ts_tree_cursor_reset(&cursor, node);
+        if (!ts_tree_cursor_goto_first_child(&cursor)) continue;
+        do {
+            pending.push_back(ts_tree_cursor_current_node(&cursor));
+        } while (ts_tree_cursor_goto_next_sibling(&cursor));
     }
 }
 
