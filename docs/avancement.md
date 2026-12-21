@@ -13,6 +13,7 @@
 | 2.3 Concurrence, code mort, inclusions, architecture | Fait | Ajout hors cahier des charges |
 | 2.3 Sécurité web : XSS, code exécuté, requêtes, commandes, routes Express | Fait | Ajout hors cahier des charges. Protections des routes reconnues à leur nom |
 | 2.3 Schéma SQL face aux requêtes | Fait | Ajout hors cahier des charges. Lecture simple du SQL ; les ORM ne sont pas vus |
+| 2.3 Comptes : liens de réinitialisation, limite par compte, codes saisis, champs masqués | Fait | Ajout hors cahier des charges. Reconnus aux noms et à la forme des requêtes |
 | React : hooks, effets, listes, réponses périmées | Fait | Ajout hors cahier des charges |
 | 2.3 Fuites, pointeur nul, non initialisé | Fait | Complété par `--deep` et par `profile` |
 | 2.3 Fonctions longues, grosses classes, duplications | Fait | Variables renommées comprises |

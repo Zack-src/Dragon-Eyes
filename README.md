@@ -151,6 +151,18 @@ que soit le langage, leur sont comparées :
 Sans fichier `.sql`, ces deux règles se taisent. Les requêtes assemblées par un ORM ne sont pas
 vues.
 
+## Comptes et ventes
+
+- `security-reset-token` : un mot de passe est changé sans retirer les autres liens de
+  réinitialisation du compte ;
+- `bug-case-code` : un code produit en majuscules est cherché tel que saisi ;
+- `bug-unguarded-field` : une requête masque un champ selon un état à un endroit, et le livre tel
+  quel à un autre ;
+- `security-login-account` : la connexion est limitée par adresse, mais pas par compte.
+
+Les trois premières lisent le SQL écrit dans le code, quel que soit le langage ; la dernière ne
+vaut que pour les routes Express. Ce sont des indices tirés des noms et de la forme des requêtes.
+
 ## Analyse approfondie
 
 `--deep` ajoute l'exécution symbolique de clang, qui suit les chemins d'exécution pour trouver
