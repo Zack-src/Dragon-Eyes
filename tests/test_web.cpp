@@ -128,6 +128,15 @@ TEST("web : bloc JSX recopié entre deux composants différents") {
     CHECK_EQ(occurrences(project, "maint-duplicate-component"), 0);
 }
 
+TEST("web : abonnements, erreurs avalées, mutations et attentes en série") {
+    const Project project = scanWeb("habits");
+    test::printIssues(project);
+    CHECK_EQ(occurrences(project, "bug-effect-cleanup"), 3);
+    CHECK_EQ(occurrences(project, "bug-swallowed-error"), 3);
+    CHECK_EQ(occurrences(project, "bug-state-mutation"), 2);
+    CHECK_EQ(occurrences(project, "perf-sequential-await"), 1);
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
