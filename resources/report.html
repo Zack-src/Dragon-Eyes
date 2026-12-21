@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Dragon-Eyes</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --sunken: #f1f1f1; --line: #e0e0e0;
+  --ink: #191919; --ink-2: #5c5c5c;
+  --accent: #2370cd; --bar: #257de0;
+  --error: #dc3c3d; --warning: #fbb315; --info: #84b9f3; --quiet: #b9b9b9;
+  --include: #257de0; --call: #f47230; --compose: #6a4ce2; --inherit: #008a17; --global: #ec4647;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0f0f0f; --surface: #191919; --sunken: #242424; --line: #333333;
+    --ink: #efefef; --ink-2: #a6a6a6;
+    --accent: #6aabf1; --bar: #338ced; --info: #519ced; --quiet: #6b6b6b;
+    --include: #338ced; --call: #e76624; --compose: #9887ef; --inherit: #0aac23; --global: #eb6263;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0f; --surface: #191919; --sunken: #242424; --line: #333333;
+  --ink: #efefef; --ink-2: #a6a6a6;
+  --accent: #6aabf1; --bar: #338ced; --info: #519ced; --quiet: #6b6b6b;
+  --include: #338ced; --call: #e76624; --compose: #9887ef; --inherit: #0aac23; --global: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+       font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
+         padding: 12px 24px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+header .path { color: var(--ink-2); font: 12px var(--mono); overflow-wrap: anywhere; }
+nav { display: flex; gap: 4px; flex-basis: 100%; overflow-x: auto; }
+button, select, input { font: inherit; color: inherit; }
+nav button { border: 0; background: none; padding: 8px 12px; cursor: pointer; white-space: nowrap;
+             color: var(--ink-2); border-bottom: 2px solid transparent; }
+nav button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon { margin-left: auto; border: 1px solid var(--line); border-radius: 6px; background: none;
+        padding: 4px 10px; cursor: pointer; }
+main { padding: 24px; }
+section[hidden] { display: none; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+        padding: 16px; min-width: 0; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-bottom: 24px; }
+.stat b { display: block; font-size: 28px; line-height: 1.2; font-weight: 600; }
+.stat span { color: var(--ink-2); }
+.bars { display: grid; grid-template-columns: minmax(80px, max-content) 1fr max-content;
+        gap: 8px 12px; align-items: center; }
+.bars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.track { display: flex; gap: 2px; height: 14px; }
+.track i { display: block; min-width: 2px; }
+.track i:last-child { border-radius: 0 4px 4px 0; }
+.count { font-variant-numeric: tabular-nums; text-align: right; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); margin-top: 12px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.filters input[type="search"], .filters select { padding: 6px 10px; border: 1px solid var(--line);
+        border-radius: 6px; background: var(--surface); min-width: 0; }
+.filters input[type="search"] { width: 260px; max-width: 100%; }
+.filters label { display: inline-flex; align-items: center; gap: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+th button { border: 0; background: none; padding: 0; cursor: pointer; font-weight: inherit; color: inherit; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+code, .mono { font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+td pre { margin: 4px 0 0; padding: 4px 8px; background: var(--sunken); border-radius: 4px;
+         font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint { color: var(--ink-2); }
+a { color: var(--accent); }
+.sev { white-space: nowrap; }
+.sev::before { content: "●"; margin-right: 6px; }
+.sev.error::before { content: "✖"; color: var(--error); }
+.sev.warning::before { content: "▲"; color: var(--warning); }
+.sev.info::before { color: var(--info); }
+.nowrap { white-space: nowrap; }
+.more { margin-top: 12px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+        background: none; cursor: pointer; }
+.graph { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+.canvas { position: relative; height: calc(100vh - 220px); min-height: 420px; padding: 0; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#tip { position: absolute; pointer-events: none; padding: 6px 10px; max-width: 360px;
+       background: var(--ink); color: var(--page); border-radius: 6px; font-size: 12px;
+       overflow-wrap: anywhere; }
+#details { height: calc(100vh - 220px); min-height: 420px; overflow-y: auto; }
+#details ul { margin: 4px 0 16px; padding-left: 18px; }
+#details li button { border: 0; background: none; padding: 0; text-align: left; cursor: pointer;
+                     color: var(--accent); overflow-wrap: anywhere; }
+.columns { display: flex; align-items: flex-end; gap: 2px; height: 140px; }
+.columns i { flex: 1 1 0; min-width: 2px; max-width: 24px; background: var(--bar);
+             border-radius: 4px 4px 0 0; }
+.columns i:hover { background: var(--accent); }
+.axis { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 12px; margin-top: 4px; }
+.crash { border-color: var(--error); margin-bottom: 16px; }
+.crash ol { margin: 8px 0 0; padding-left: 28px; }
+.crash li.outside { color: var(--ink-2); }
+.heat { font: 12px/1.6 var(--mono); display: grid; grid-template-columns: max-content max-content 1fr;
+        overflow-x: auto; }
+.heat > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.heat span { padding: 0 10px; white-space: pre; }
+.heat .gutter { color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.scale { display: inline-block; width: 120px; height: 10px; border-radius: 2px; margin: 0 6px;
+         background: linear-gradient(to right, transparent, color-mix(in srgb, var(--bar) 50%, transparent)); }
+.lanes { display: grid; grid-template-columns: minmax(80px, max-content) 1fr max-content max-content;
+         gap: 8px 12px; align-items: center; }
+.lanes .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.lane { position: relative; display: flex; height: 18px; }
+.lane i { flex: 1 1 0; }
+.lane .life { position: absolute; top: 0; bottom: 0; min-width: 2px; border: 1px solid var(--line);
+              border-radius: 4px; background: var(--sunken); }
+.lane .cells { position: absolute; inset: 0; display: flex; }
+.spaced > .card, .spaced > .grid { margin-bottom: 16px; }
+@media (max-width: 900px) {
+  main { padding: 16px; } header { padding: 12px 16px 0; }
+  .graph { grid-template-columns: minmax(0, 1fr); }
+  .canvas { height: 60vh; } #details { height: auto; min-height: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1><span class="path" id="root"></span>
+  <button class="icon" id="theme" type="button">Thème</button>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<main>
+  <section id="summary" role="tabpanel"></section>
+  <section id="graph" role="tabpanel" hidden>
+    <div class="filters" id="graph-filters"></div>
+    <div class="graph">
+      <div class="card canvas"><canvas id="view" aria-label="Graphe de dépendances"></canvas><div id="tip" hidden></div></div>
+      <aside class="card" id="details"></aside>
+    </div>
+  </section>
+  <section id="issues" role="tabpanel" hidden></section>
+  <section id="metrics" role="tabpanel" hidden></section>
+  <section id="includes" role="tabpanel" hidden></section>
+  <section id="profile" role="tabpanel" class="spaced" hidden></section>
+  <section id="history" role="tabpanel" hidden></section>
+</main>
+<script>
+"use strict";
+const DATA = /*DRAGON_EYES_DATA*/null;
+
+const SEVERITIES = { error: "Erreur", warning: "Alerte", info: "Conseil" };
+const CATEGORIES = { security: "Sécurité", bug: "Anomalies", performance: "Performance",
+                     maintainability: "Maintenabilité", style: "Style" };
+const RELATIONS = { include: "Inclusion", call: "Appel", inherit: "Héritage",
+                    compose: "Composition", global: "Variable globale" };
+const DASHES = { include: [], call: [], inherit: [], compose: [6, 3], global: [2, 3] };
+const KINDS = { file: "Fichier", class: "Classe", function: "Fonction", global: "Variable globale" };
+
+const $ = id => document.getElementById(id);
+const format = n => n.toLocaleString("fr-FR");
+const ms = n => `${(Math.round(n * 10) / 10).toLocaleString("fr-FR")} ms`;
+const percent = n => `${(Math.round(n * 1000) / 10).toLocaleString("fr-FR")} %`;
+function bytes(n) {
+  const units = ["o", "Ko", "Mo", "Go"];
+  let unit = 0;
+  while (n >= 1024 && unit < units.length - 1) { n /= 1024; unit++; }
+  return `${(Math.round(n * 10) / 10).toLocaleString("fr-FR")} ${units[unit]}`;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// Toute donnée du projet passe par des nœuds texte : le code analysé n'est jamais interprété.
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "style") Object.assign(node.style, value);
+    else if (value === true) node.setAttribute(key, "");
+    else if (value !== false && value != null) node.setAttribute(key, value);
+  }
+  node.append(...children.flat(Infinity).filter(child => child != null));
+  return node;
+}
+
+function source(file, line) {
+  const path = encodeURI(`${DATA.root}/${file}`).replace(/[?#]/g, encodeURIComponent);
+  return el("a", { href: `vscode://file/${path}:${line}`, class: "mono", title: "Ouvrir dans VS Code" },
+            `${file}:${line}`);
+}
+const severity = level => el("span", { class: `sev ${level}` }, SEVERITIES[level]);
+const countBy = (items, key) => items.reduce((map, item) => map.set(key(item), (map.get(key(item)) || 0) + 1), new Map());
+
+// --- Onglets -------------------------------------------------------------------------
+const TABS = { summary: "Résumé", graph: "Graphe", issues: "Problèmes", metrics: "Fonctions",
+               includes: "Inclusions", profile: "Profil", history: "Historique" };
+if (!DATA.headerCosts.length) { delete TABS.includes; $("includes").remove(); }
+function show(tab) {
+  for (const id of Object.keys(TABS)) {
+    $(id).hidden = id !== tab;
+    $(`tab-${id}`).setAttribute("aria-selected", id === tab);
+  }
+  history.replaceState(null, "", `#vue=${tab}`);
+  if (tab === "graph") graph.resize();
+}
+for (const [id, label] of Object.entries(TABS)) {
+  $("tabs").append(el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-controls": id,
+                                  onclick: () => show(id) }, label));
+}
+
+// --- Tableaux triables ----------------------------------------------------------------
+function table(columns, rows, initial, descending = true, page = 100) {
+  let sort = initial, down = descending, limit = page;
+  const box = el("div");
+  const render = () => {
+    const column = columns[sort];
+    const sorted = rows.slice().sort((a, b) => {
+      const x = column.value(a), y = column.value(b);
+      const order = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
+      return down ? -order : order;
+    });
+    const head = columns.map((c, i) => el("th", { class: c.number ? "num" : null,
+        "aria-sort": i === sort ? (down ? "descending" : "ascending") : null },
+      el("button", { type: "button", onclick: () => { down = i === sort ? !down : !!c.number; sort = i; render(); } },
+         c.label + (i === sort ? (down ? " ↓" : " ↑") : ""))));
+    const body = sorted.slice(0, limit).map(row => el("tr", {}, columns.map(c =>
+      el("td", { class: c.number ? "num" : null }, c.cell ? c.cell(row) : c.number ? format(c.value(row)) : c.value(row)))));
+    box.replaceChildren(el("div", { class: "scroll" },
+      el("table", {}, el("thead", {}, el("tr", {}, head)), el("tbody", {}, body))));
+    if (!rows.length) box.append(el("p", { class: "hint" }, "Aucun résultat."));
+    if (rows.length > limit) {
+      box.append(el("button", { class: "more", type: "button", onclick: () => { limit += page; render(); } },
+                    `Afficher plus (${format(rows.length - limit)} restants)`));
+    }
+  };
+  render();
+  return box;
+}
+
+// --- Résumé ---------------------------------------------------------------------------
+function severityBars(groups, open) {
+  const total = group => group.error + group.warning + group.info;
+  const widest = Math.max(1, ...groups.map(total));
+  return el("div", { class: "bars" }, groups.flatMap(group => {
+    const detail = Object.keys(SEVERITIES).map(s => `${SEVERITIES[s]} : ${group[s]}`).join(", ");
+    return [
+      el("span", { class: "name", title: group.name }, open
+        ? el("a", { href: "#", onclick: event => { event.preventDefault(); open(group); } }, group.name) : group.name),
+      el("span", { class: "track", title: detail }, Object.keys(SEVERITIES).filter(s => group[s]).map(s =>
+        el("i", { style: { width: `${100 * group[s] / widest}%`, background: `var(--${s})` } }))),
+      el("span", { class: "count" }, format(total(group)))];
+  }));
+}
+function grouped(key, name) {
+  const groups = new Map();
+  for (const issue of DATA.issues) {
+    const id = key(issue);
+    if (!groups.has(id)) groups.set(id, { id, name: name(id), error: 0, warning: 0, info: 0 });
+    groups.get(id)[issue.severity]++;
+  }
+  const weight = g => g.error * 10 + g.warning * 3 + g.info * .5;
+  return [...groups.values()].sort((a, b) => weight(b) - weight(a));
+}
+function renderSummary() {
+  const levels = countBy(DATA.issues, issue => issue.severity);
+  const code = DATA.files.reduce((sum, file) => sum + file.code, 0);
+  const stat = (value, label) => el("div", { class: "stat" }, el("b", {}, value), el("span", {}, label));
+  const legend = () => el("div", { class: "legend" }, Object.keys(SEVERITIES).map(severity));
+  const empty = el("p", {}, "Aucun problème détecté.");
+  const some = DATA.issues.length > 0;
+  $("summary").append(
+    el("div", { class: "stats" },
+      stat(`${format(DATA.score)} / 100`, "Score"),
+      ...Object.keys(SEVERITIES).map(s => stat(format(levels.get(s) || 0), severity(s))),
+      anyKnown ? stat(format(DATA.issues.filter(issue => issue.known).length), "Dont déjà connus") : null,
+      stat(format(DATA.files.length), "Fichiers"), stat(format(code), "Lignes de code"),
+      stat(format(DATA.functions.length), "Fonctions"), stat(format(DATA.classes), "Classes")),
+    el("div", { class: "grid" },
+      el("div", { class: "card" }, el("h2", {}, "Problèmes par catégorie"),
+        some ? [severityBars(grouped(i => i.category, id => CATEGORIES[id]), g => openIssues({ category: g.id })), legend()] : empty),
+      el("div", { class: "card" }, el("h2", {}, "Fichiers à traiter en premier"),
+        some ? [severityBars(grouped(i => i.file, id => id).slice(0, 10), g => openIssues({ text: g.id })), legend()] : empty.cloneNode(true)),
+      el("div", { class: "card" }, el("h2", {}, "Règles les plus déclenchées"),
+        some ? [severityBars(grouped(i => i.rule, id => id).slice(0, 10), g => openIssues({ text: g.id })), legend()] : empty.cloneNode(true)),
+      el("div", { class: "card" }, el("h2", {}, "Score par fichier"),
+        table([{ label: "Fichier", value: f => f.path, cell: f => el("code", {}, f.path) },
+               { label: "Lignes", number: true, value: f => f.code },
+               { label: "Score", number: true, value: f => f.score }], DATA.files, 2, false, 10))));
+}
+
+/// Numéros CWE et CERT de la faiblesse signalée.
+const standards = issue => issue.references.map(reference => {
+  const cwe = /^CWE-(\d+)$/.exec(reference);
+  return el("div", { class: "hint" }, cwe
+    ? el("a", { href: `https://cwe.mitre.org/data/definitions/${cwe[1]}.html`, rel: "noreferrer" }, reference) : reference);
+});
+
+// --- Problèmes ------------------------------------------------------------------------
+const anyKnown = DATA.issues.some(issue => issue.known);
+const filter = { text: "", severity: "", category: "", state: anyKnown ? "new" : "" };
+let issueControls;
+function renderIssues() {
+  const list = el("div", { class: "card" }), count = el("span", { class: "hint" });
+  const order = { error: 3, warning: 2, info: 1 };
+  const refresh = () => {
+    const text = filter.text.toLowerCase();
+    const rows = DATA.issues.filter(i => (!filter.severity || i.severity === filter.severity) &&
+      (!filter.category || i.category === filter.category) &&
+      (!filter.state || i.known === (filter.state === "known")) &&
+      (!text || `${i.file} ${i.rule} ${i.message}`.toLowerCase().includes(text)));
+    count.textContent = `${format(rows.length)} sur ${format(DATA.issues.length)}`;
+    list.replaceChildren(table([
+      { label: "Niveau", value: i => order[i.severity], cell: i => severity(i.severity) },
+      { label: "Problème", value: i => i.message, cell: i => [i.message,
+        i.code ? el("pre", {}, i.code) : null, i.suggestion ? el("div", { class: "hint" }, i.suggestion) : null] },
+      { label: "Emplacement", value: i => `${i.file}:${String(i.line).padStart(7, "0")}`, cell: i => source(i.file, i.line) },
+      { label: "Règle", value: i => i.rule, cell: i => [el("code", {}, i.rule), standards(i)] }], rows, 0));
+  };
+  const choice = (key, label, options) => el("select", { "aria-label": label,
+      onchange: event => { filter[key] = event.target.value; refresh(); } },
+    el("option", { value: "" }, label), Object.entries(options).map(([v, t]) => el("option", { value: v }, t)));
+  issueControls = {
+    text: el("input", { type: "search", placeholder: "Fichier, règle, message", "aria-label": "Rechercher",
+                        oninput: event => { filter.text = event.target.value; refresh(); } }),
+    severity: choice("severity", "Tous les niveaux", SEVERITIES),
+    category: choice("category", "Toutes les catégories", CATEGORIES),
+    state: choice("state", "Nouveaux et connus", { new: "Nouveaux seulement", known: "Déjà connus" }), refresh };
+  issueControls.state.value = filter.state;
+  issueControls.state.hidden = !anyKnown;
+  $("issues").append(el("div", { class: "filters" }, issueControls.text, issueControls.severity, issueControls.category, issueControls.state, count), list);
+  refresh();
+}
+function openIssues(values) {
+  Object.assign(filter, { text: "", severity: "", category: "", state: "" }, values);
+  for (const key of ["text", "severity", "category", "state"]) issueControls[key].value = filter[key];
+  issueControls.refresh();
+  show("issues");
+}
+
+// --- Fonctions ------------------------------------------------------------------------
+function renderMetrics() {
+  const number = (label, key) => ({ label, number: true, value: f => f[key] });
+  $("metrics").append(el("div", { class: "card" }, table([
+    { label: "Fonction", value: f => f.name, cell: f => el("code", {}, f.name) },
+    { label: "Emplacement", value: f => f.file, cell: f => source(f.file, f.line) },
+    number("Lignes", "lines"), number("Cyclomatique", "cyclomatic"), number("Cognitive", "cognitive"),
+    number("Imbrication", "nesting"), number("Paramètres", "parameters")], DATA.functions, 3)));
+}
+
+// --- Inclusions ------------------------------------------------------------------------
+function renderIncludes() {
+  if (!DATA.headerCosts.length) return;
+  const origin = h => h.inProject ? "Projet" : "Externe";
+  $("includes").append(el("div", { class: "card" },
+    el("h2", {}, "Coût de chaque en-tête en temps de compilation"),
+    el("p", { class: "hint" }, "Temps d'analyse par clang, additionné sur toutes les unités de compilation. « Propre » exclut les en-têtes inclus à leur tour."),
+    table([{ label: "En-tête", value: h => h.name, cell: h => el("code", {}, h.name) },
+           { label: "Origine", value: origin },
+           { label: "Unités", number: true, value: h => h.units },
+           { label: "Propre", number: true, value: h => h.selfMs, cell: h => ms(h.selfMs) },
+           { label: "Total", number: true, value: h => h.totalMs, cell: h => ms(h.totalMs) }], DATA.headerCosts, 4)));
+}
+
+// --- Profil -----------------------------------------------------------------------------
+const heatColor = share => `color-mix(in srgb, var(--bar) ${Math.round(50 * Math.sqrt(Math.min(1, share)))}%, transparent)`;
+
+function crashCard(crash) {
+  return el("div", { class: "card crash" },
+    el("h2", {}, el("span", { class: "sev error" }, `Plantage : ${crash.kind}`)),
+    el("p", {}, [crash.detail, `fil ${crash.threadId}`].filter(Boolean).join(", ")),
+    el("ol", {}, crash.stack.map(frame => el("li", { class: frame.functionId ? null : "outside" },
+      el("code", {}, frame.function || "?"), " ",
+      frame.functionId ? source(frame.file, frame.line) : el("span", { class: "hint" }, frame.module)))));
+}
+
+function heatmap(sources, cpu) {
+  const code = el("div", { class: "heat" }), place = el("span", {});
+  const choice = el("select", { "aria-label": "Fonction", onchange: () => open(Number(choice.value)) },
+    sources.map((f, i) => el("option", { value: i }, f.name)));
+  function open(index) {
+    const f = sources[index];
+    choice.value = index;
+    place.replaceChildren(source(f.file, f.line));
+    code.replaceChildren(...f.code.map(l => el("div", {
+        style: l.total > 0 ? { background: heatColor(l.total / cpu) } : {},
+        title: l.total > 0 ? `${ms(l.self)} sur la ligne, ${ms(l.total)} avec les fonctions appelées (${percent(l.total / cpu)})` : null },
+      el("span", { class: "gutter" }, String(l.line)),
+      el("span", { class: "gutter" }, l.total > 0 ? ms(l.total) : ""), el("span", {}, l.text))));
+  }
+  const card = el("div", { class: "card" }, el("h2", {}, "Code source le plus exécuté"),
+    el("div", { class: "filters" }, choice, place,
+      el("span", { class: "hint" }, "0 %", el("span", { class: "scale" }), "100 % du temps processeur")), code);
+  open(0);
+  return { card, open: name => {
+    const index = sources.findIndex(f => f.name === name);
+    if (index >= 0) { open(index); card.scrollIntoView({ behavior: "smooth" }); }
+  } };
+}
+
+function threadCard(profile) {
+  const total = profile.durationMs || 1;
+  return el("div", { class: "card" }, el("h2", {}, `Fils d'exécution (${format(profile.threads.length)})`),
+    el("div", { class: "lanes" }, profile.threads.flatMap(t => [
+      el("span", { class: "name", title: `${t.name || "fil"} (${t.id})` }, t.name || `fil ${t.id}`),
+      el("span", { class: "lane" },
+        el("span", { class: "life", style: { left: `${100 * t.startMs / total}%`, width: `${100 * (t.endMs - t.startMs) / total}%` } }),
+        el("span", { class: "cells" }, t.activity.map((share, i) => el("i", {
+          style: { background: share > 0 ? `color-mix(in srgb, var(--bar) ${Math.round(20 + 80 * share)}%, transparent)` : "none" },
+          title: `${ms(i * total / t.activity.length)} : ${percent(share)} d'un cœur` })))),
+      el("span", { class: "count" }, `${ms(t.cpuMs)} actif`),
+      el("span", { class: "count hint" }, `${ms(t.waitMs)} en attente`)])),
+    el("div", { class: "axis" }, el("span", {}, "0 ms"), el("span", {}, ms(total))),
+    el("p", { class: "hint" }, "Cadre : durée de vie du fil. Bleu : temps processeur, plus soutenu s'il occupe un cœur entier."));
+}
+
+function sanitizerCards(run) {
+  const stack = s => [s.title ? el("p", { class: "hint" }, s.title) : null,
+    el("ol", {}, s.frames.map(frame => el("li", { class: frame.functionId ? null : "outside" },
+      el("code", {}, frame.function || "?"), " ",
+      frame.functionId ? source(frame.file, frame.line) : el("span", { class: "hint" }, frame.module || frame.file))))];
+  return [el("div", { class: "card" }, el("h2", {}, `Erreurs à l'exécution (${format(run.findings.length)})`),
+      el("p", { class: "mono" }, [run.program, ...run.arguments].join(" ")),
+      el("p", { class: "hint" }, `${run.tools.join(", ") || "Aucun sanitizer reconnu"}. Code de sortie ${run.exitCode}.`),
+      ...run.notes.map(note => el("p", { class: "hint" }, `Note : ${note}`))),
+    ...run.findings.map(f => el("div", { class: "card crash" },
+      el("h2", {}, el("span", { class: "sev error" }, f.message[0].toUpperCase() + f.message.slice(1))),
+      el("p", {}, [f.detail, `${f.tool} : ${f.kind}`, f.count > 1 ? `${f.count} fois` : null].filter(Boolean).join(", ")),
+      ...f.stacks.flatMap(stack)))];
+}
+
+function renderProfile() {
+  const profile = DATA.profile, panel = $("profile");
+  if (DATA.sanitizer) panel.append(...sanitizerCards(DATA.sanitizer));
+  if (!profile) {
+    panel.append(el("div", { class: "card" }, el("p", {}, "Aucune mesure. Compiler le programme avec les informations de débogage, puis :"),
+      el("pre", { class: "mono" }, "dragon-eyes profile chemin/du/programme -- arguments"),
+      el("p", { class: "hint" }, "Le programme est réellement exécuté. Temps, allocations, fils et plantages apparaîtront ici."),
+      DATA.sanitizer ? null : el("p", {}, "Pour chercher les erreurs mémoire et les accès concurrents, le compiler avec -fsanitize, puis :"),
+      DATA.sanitizer ? null : el("pre", { class: "mono" }, "dragon-eyes sanitize chemin/du/programme -- arguments")));
+    return;
+  }
+  const stat = (value, label) => el("div", { class: "stat" }, el("b", {}, value), el("span", {}, label));
+  const cpu = profile.cpuMs || 1;
+  panel.append(
+    el("p", { class: "mono" }, [profile.program, ...profile.arguments].join(" ")),
+    el("div", { class: "stats" }, stat(ms(profile.durationMs), profile.stopped ? "Durée (arrêté)" : "Durée"),
+      stat(ms(profile.cpuMs), "Processeur"), stat(format(profile.allocations), "Allocations"),
+      stat(bytes(profile.peakBytes), "Pic mémoire"), stat(format(profile.threads.length), "Fils"),
+      stat(String(profile.exitCode), "Code de sortie")),
+    ...profile.notes.map(note => el("p", { class: "hint" }, `Note : ${note}`)),
+    ...profile.crashes.map(crashCard));
+  const heat = profile.sources.length ? heatmap(profile.sources, cpu) : null;
+  const shown = new Set(profile.sources.map(f => f.name));
+  const name = f => heat && shown.has(f.name)
+    ? el("a", { href: "#", onclick: event => { event.preventDefault(); heat.open(f.name); } }, el("code", {}, f.name)) : el("code", {}, f.name);
+  const time = (label, key) => ({ label, number: true, value: f => f[key], cell: f => ms(f[key]) });
+  panel.append(el("div", { class: "card" }, el("h2", {}, "Temps par fonction"),
+    table([{ label: "Fonction", value: f => f.name, cell: name },
+           { label: "Emplacement", value: f => f.file, cell: f => source(f.file, f.line) },
+           time("Propre", "selfMs"),
+           { label: "Part", number: true, value: f => f.selfMs, cell: f => el("span", { style: { background: heatColor(f.selfMs / cpu), padding: "2px 6px", borderRadius: "3px" } }, percent(f.selfMs / cpu)) },
+           time("Avec appelées", "totalMs"), time("Attente", "waitMs"),
+           { label: "Allocations", number: true, value: f => f.allocations },
+           { label: "Volume", number: true, value: f => f.allocatedBytes, cell: f => bytes(f.allocatedBytes) }], profile.functions, 2, true, 20),
+    el("p", { class: "hint" }, `Mesure par échantillonnage (${format(profile.samples)} relevés) : temps estimés, une fonction très brève peut manquer. Le temps passé dans les bibliothèques revient à la fonction du projet qui les appelle.`)));
+  if (heat) panel.append(heat.card);
+  panel.append(threadCard(profile));
+  if (profile.allocationSites.length) {
+    panel.append(el("div", { class: "card" }, el("h2", {}, "Allocations"),
+      table([{ label: "Origine", value: s => s.stack[0].function, cell: s => [el("code", {}, s.stack[0].function),
+                 el("div", { class: "hint" }, s.stack.slice(1, 5).map(f => `← ${f.function}`).join(" "))] },
+             { label: "Emplacement", value: s => s.stack[0].file, cell: s => source(s.stack[0].file, s.stack[0].line) },
+             { label: "Nombre", number: true, value: s => s.count },
+             { label: "Volume", number: true, value: s => s.bytes, cell: s => bytes(s.bytes) },
+             { label: "Jamais libéré", number: true, value: s => s.liveBytes, cell: s => s.liveCount ? `${bytes(s.liveBytes)} (${format(s.liveCount)})` : "-" }],
+            profile.allocationSites, 3, true, 20)));
+  }
+}
+
+// --- Historique -----------------------------------------------------------------------
+function renderHistory() {
+  const commits = DATA.commits;
+  if (!commits.length) {
+    $("history").append(el("div", { class: "card" }, "Aucun historique Git pour ce projet."));
+    return;
+  }
+  const day = 86400000, first = Date.parse(commits.at(-1).date), last = Date.parse(commits[0].date);
+  const oldest = commits.reduce((m, c) => Math.min(m, Date.parse(c.date)), first);
+  const newest = commits.reduce((m, c) => Math.max(m, Date.parse(c.date)), last);
+  const step = Math.max(1, Math.ceil((newest - oldest) / day / 60)) * day;
+  const bins = Array.from({ length: Math.floor((newest - oldest) / step) + 1 }, () => 0);
+  for (const commit of commits) bins[Math.floor((Date.parse(commit.date) - oldest) / step)]++;
+  const highest = Math.max(...bins), date = ms => new Date(ms).toLocaleDateString("fr-FR", { timeZone: "UTC" });
+
+  const changes = countBy(commits.flatMap(c => c.files), file => file);
+  const complexity = new Map();
+  for (const f of DATA.functions) complexity.set(f.file, (complexity.get(f.file) || 0) + f.cyclomatic);
+  const hotspots = DATA.files.filter(f => changes.has(f.path)).map(f => ({ path: f.path,
+    changes: changes.get(f.path), complexity: complexity.get(f.path) || 0,
+    risk: changes.get(f.path) * (complexity.get(f.path) || 0) }));
+
+  $("history").append(
+    el("div", { class: "card", style: { marginBottom: "16px" } }, el("h2", {}, `Commits (${format(commits.length)} derniers)`),
+      el("div", { class: "columns", role: "img", "aria-label": `Commits par période, maximum ${highest}` },
+        bins.map((n, i) => el("i", { style: { height: n ? `${Math.max(2, 100 * n / highest)}%` : "0" },
+          title: `${date(oldest + i * step)} : ${n} commit(s)` }))),
+      el("div", { class: "axis" }, el("span", {}, date(oldest)), el("span", {}, date(newest)))),
+    el("div", { class: "grid" },
+      el("div", { class: "card" }, el("h2", {}, "Points chauds : souvent modifiés et complexes"),
+        table([{ label: "Fichier", value: h => h.path, cell: h => el("code", {}, h.path) },
+               { label: "Modifications", number: true, value: h => h.changes },
+               { label: "Complexité", number: true, value: h => h.complexity },
+               { label: "Risque", number: true, value: h => h.risk }], hotspots, 3, true, 20)),
+      el("div", { class: "card" }, el("h2", {}, "Journal"),
+        table([{ label: "Date", value: c => c.date, cell: c => el("span", { class: "nowrap" }, c.date) }, { label: "Message", value: c => c.subject,
+                 cell: c => [c.subject, el("div", { class: "hint" }, `${c.author}, ${c.hash}`)] },
+               { label: "Fichiers", number: true, value: c => c.files.length }], commits, 0, true, 20))));
+}
+
+// --- Graphe ---------------------------------------------------------------------------
+const graph = (() => {
+  const LIMIT = 400, LANES = Object.keys(RELATIONS);
+  const canvas = $("view"), context = canvas.getContext("2d"), tip = $("tip");
+  const state = { level: "file", color: "issues", search: "", kinds: new Set(Object.keys(RELATIONS)) };
+  let nodes = [], edges = [], hover = null, selected = null, heat = 0, frame = 0, colors = {}, fitted = false;
+  let slowest = 1, scale = 1, offsetX = 0, offsetY = 0, width = 0, height = 0;
+
+  // Temps propre mesuré d'un nœud : fonction, ou somme de celles du fichier ou de la classe.
+  function measured(n) {
+    if (!DATA.profile) return 0;
+    return DATA.profile.functions.filter(f => n.kind === "file" ? f.file === n.label
+      : n.kind === "class" ? f.name.startsWith(`${n.label}::`) : f.functionId ? f.functionId === n.id : f.name === n.label)
+      .reduce((sum, f) => sum + f.selfMs, 0);
+  }
+  const rank = n => n.errors * 10 + n.warnings * 3 + n.degree;
+  function load() {
+    const raw = state.level === "runtime" ? DATA.profile.graph : DATA.graphs[state.level];
+    const kept = raw.edges.filter(e => state.kinds.has(e.kind));
+    const all = raw.nodes.map((n, index) => ({ ...n, index, degree: 0, in: [], out: [] }));
+    for (const e of kept) { all[e.from].degree++; all[e.to].degree++; }
+    // Au-delà, l'image devient illisible : on garde les nœuds les plus connectés ou critiques.
+    const visible = new Set((all.length > LIMIT ? all.slice().sort((a, b) => rank(b) - rank(a)).slice(0, LIMIT) : all));
+    nodes = [...visible];
+    for (const n of nodes) n.ms = measured(n);
+    slowest = Math.max(1e-9, ...nodes.map(n => n.ms));
+    nodes.forEach((n, i) => {
+      const angle = i * 2.39996, radius = 18 * Math.sqrt(i + 1);
+      Object.assign(n, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, vx: 0, vy: 0,
+                         base: Math.min(22, 5 + Math.sqrt(n.size) / 2.5), r: 5 });
+    });
+    edges = kept.filter(e => visible.has(all[e.from]) && visible.has(all[e.to]))
+                .map(e => ({ ...e, a: all[e.from], b: all[e.to] }));
+    for (const e of edges) { e.a.out.push(e); e.b.in.push(e); }
+    $("graph-count").textContent = all.length > LIMIT
+      ? `${LIMIT} nœuds sur ${format(all.length)}, les plus connectés ou critiques` : `${format(nodes.length)} nœuds, ${format(edges.length)} relations`;
+    selected = hover = null;
+    fitted = false;
+    heat = 1;
+    for (let i = 0; i < 120; i++) simulate();
+    details();
+    resize();
+  }
+  function simulate() {
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const dx = a.x - b.x || .01, dy = a.y - b.y || .01, d2 = dx * dx + dy * dy + 40;
+        if (d2 > 250000) continue;
+        const force = 1600 * heat / d2;
+        a.vx += dx * force / 10; a.vy += dy * force / 10; b.vx -= dx * force / 10; b.vy -= dy * force / 10;
+      }
+      a.vx -= a.x * .006 * heat; a.vy -= a.y * .006 * heat;
+    }
+    for (const { a, b } of edges) {
+      const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy) || 1;
+      const pull = (distance - 90) * .03 * heat / Math.sqrt(Math.max(1, Math.min(a.degree, b.degree)));
+      a.vx += dx / distance * pull; a.vy += dy / distance * pull;
+      b.vx -= dx / distance * pull; b.vy -= dy / distance * pull;
+    }
+    for (const n of nodes) {
+      if (!n.fixed) { n.x += Math.max(-30, Math.min(30, n.vx)); n.y += Math.max(-30, Math.min(30, n.vy)); }
+      n.vx *= .6; n.vy *= .6;
+    }
+    heat *= .985;
+  }
+  // Un nœud garde une taille visible et cliquable même très dézoomé.
+  function enlarge() { for (const n of nodes) n.r = Math.max(n.base, 3.5 / scale); }
+  function fit() {
+    if (!nodes.length || !width) return;
+    const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+    scale = Math.min(2, .85 * Math.min(width / (right - left + 80), height / (bottom - top + 80)));
+    offsetX = width / 2 - scale * (left + right) / 2;
+    offsetY = height / 2 - scale * (top + bottom) / 2;
+    fitted = true;
+    enlarge();
+  }
+  function fill(n) {
+    if (state.color === "time") {
+      return n.ms > 0 ? `color-mix(in srgb, ${colors.bar} ${Math.round(25 + 75 * Math.sqrt(n.ms / slowest))}%, ${colors.sunken})` : colors.quiet;
+    }
+    if (state.color === "complexity") {
+      return n.complexity > 25 ? colors.error : n.complexity > 15 ? colors.warning : n.complexity ? colors.info : colors.quiet;
+    }
+    return n.errors ? colors.error : n.warnings ? colors.warning : n.infos ? colors.info : colors.quiet;
+  }
+  function shape(n) {
+    context.beginPath();
+    if (n.kind === "class") context.rect(n.x - n.r, n.y - n.r, 2 * n.r, 2 * n.r);
+    else if (n.kind === "global") {
+      context.moveTo(n.x, n.y - n.r * 1.3); context.lineTo(n.x + n.r * 1.3, n.y);
+      context.lineTo(n.x, n.y + n.r * 1.3); context.lineTo(n.x - n.r * 1.3, n.y); context.closePath();
+    } else context.arc(n.x, n.y, n.r, 0, 2 * Math.PI);
+  }
+  const short = n => n.kind === "file" ? n.label.split("/").pop() : n.label.split("::").slice(-2).join("::");
+  function draw() {
+    const ratio = devicePixelRatio || 1, focus = hover || selected;
+    const near = focus && new Set([focus, ...focus.in.map(e => e.a), ...focus.out.map(e => e.b)]);
+    const found = n => !state.search || n.label.toLowerCase().includes(state.search);
+    const dim = n => (near && !near.has(n)) || !found(n);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.translate(offsetX, offsetY);
+    context.scale(scale, scale);
+    for (const e of edges) {
+      const active = focus && (e.a === focus || e.b === focus);
+      context.globalAlpha = active ? 1 : focus || state.search ? .06 : edges.length > 400 ? .2 : .4;
+      context.strokeStyle = context.fillStyle = colors[e.kind];
+      context.lineWidth = Math.min(4, 1 + Math.log2(e.weight) / 2) / Math.sqrt(scale);
+      context.setLineDash(DASHES[e.kind]);
+      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, distance = Math.hypot(dx, dy) || 1;
+      const ux = dx / distance, uy = dy / distance;
+      // Chaque relation a sa voie, à droite du sens de parcours : rien ne se superpose.
+      const lane = Math.min(2 + 4 * LANES.indexOf(e.kind), e.a.r * .8, e.b.r * .8), sx = -uy * lane, sy = ux * lane;
+      const reach = Math.sqrt(Math.max(0, e.b.r * e.b.r - lane * lane)) + 2;
+      const endX = e.b.x + sx - ux * reach, endY = e.b.y + sy - uy * reach;
+      context.beginPath(); context.moveTo(e.a.x + sx, e.a.y + sy); context.lineTo(endX, endY); context.stroke();
+      context.setLineDash([]);
+      context.beginPath(); context.moveTo(endX, endY);
+      context.lineTo(endX - 7 * ux + 3.5 * uy, endY - 7 * uy - 3.5 * ux);
+      context.lineTo(endX - 7 * ux - 3.5 * uy, endY - 7 * uy + 3.5 * ux); context.fill();
+    }
+    for (const n of nodes) {
+      context.globalAlpha = dim(n) ? .15 : 1;
+      shape(n);
+      context.fillStyle = fill(n); context.fill();
+      context.lineWidth = (n === selected ? 3 : 1.5) / scale;
+      context.strokeStyle = n === selected ? colors.ink : colors.surface; context.stroke();
+    }
+    context.textAlign = "center";
+    context.font = `${12 / scale}px "Segoe UI", system-ui, sans-serif`;
+    context.lineWidth = 3 / scale; context.strokeStyle = colors.surface; context.fillStyle = colors.ink;
+    const crowded = nodes.length > 60;
+    for (const n of nodes) {
+      const wanted = near ? near.has(n) : state.search ? found(n) : !crowded || n.r * scale > 11;
+      if (!wanted) continue;
+      context.globalAlpha = 1;
+      const y = n.y + n.r + 13 / scale;
+      context.strokeText(short(n), n.x, y); context.fillText(short(n), n.x, y);
+    }
+    context.globalAlpha = 1;
+  }
+  function loop() {
+    frame = 0;
+    if (heat > .03) { simulate(); if (!fitted || heat > .1 && !loop.touched) fit(); }
+    draw();
+    if (heat > .03) request();
+  }
+  function request() { if (!frame && !$("graph").hidden) frame = requestAnimationFrame(loop); }
+  function resize() {
+    const box = canvas.getBoundingClientRect(), ratio = devicePixelRatio || 1;
+    if (!box.width) return;
+    width = box.width; height = box.height;
+    canvas.width = width * ratio; canvas.height = height * ratio;
+    if (!fitted) fit();
+    request();
+  }
+  function recolor() {
+    for (const name of ["ink", "surface", "error", "warning", "info", "quiet", "bar", "sunken", ...Object.keys(RELATIONS)]) colors[name] = css(`--${name}`);
+    request();
+  }
+  function details() {
+    const panel = $("details");
+    if (!selected) {
+      const item = (color, text) => el("div", {}, el("span", { class: "swatch", style: { background: color } }), text);
+      const complexity = state.color === "complexity";
+      const time = state.color === "time";
+      panel.replaceChildren(el("h2", {}, "Légende"), ...time ? [
+        item("var(--bar)", `Temps propre le plus élevé (${ms(slowest)})`),
+        item("color-mix(in srgb, var(--bar) 35%, var(--sunken))", "Temps propre faible"),
+        item("var(--quiet)", "Aucun temps propre mesuré")] : [
+        item("var(--error)", complexity ? "Complexité supérieure à 25" : "Contient une erreur"),
+        item("var(--warning)", complexity ? "Complexité supérieure à 15" : "Contient une alerte"),
+        item("var(--info)", complexity ? "Complexité modérée" : "Contient un conseil"),
+        item("var(--quiet)", complexity ? "Aucune fonction" : "Rien à signaler")],
+        el("p", { class: "hint" }, "La taille suit le nombre de lignes. Rond : fichier ou fonction, carré : classe, losange : variable globale."),
+        el("p", { class: "hint" }, "Cliquer sur un nœud pour voir ses relations. Molette pour zoomer, glisser pour déplacer."));
+      return;
+    }
+    const links = (title, list, end) => list.length ? [el("h2", {}, `${title} (${list.length})`),
+      el("ul", {}, list.slice().sort((a, b) => b.weight - a.weight).map(e => el("li", {},
+        el("button", { type: "button", onclick: () => select(e[end]) }, e[end].label),
+        el("span", { class: "hint" }, ` ${RELATIONS[e.kind].toLowerCase()}${e.ms ? ` ${ms(e.ms)}` : e.weight > 1 ? ` × ${e.weight}` : ""}`))))] : [];
+    const n = selected;
+    panel.replaceChildren(...[el("h2", { class: "mono" }, n.label), el("p", {}, KINDS[n.kind], ", ", source(n.file, n.line)),
+      el("p", {}, `${format(n.size)} lignes`, n.complexity ? `, complexité maximale ${n.complexity}` : ""),
+      n.ms > 0 ? el("p", {}, `Temps propre mesuré : ${ms(n.ms)}`) : null,
+      state.level === "runtime" ? null : el("p", {}, Object.keys(SEVERITIES).map(s => [severity(s), ` ${n[`${s}s`]}  `])),
+      n.errors + n.warnings + n.infos ? el("p", {}, el("button", { class: "more", type: "button", onclick: () => openIssues({ text: n.file }) }, "Voir les problèmes du fichier")) : null,
+      ...links("Dépend de", n.out, "b"), ...links("Utilisé par", n.in, "a")].filter(Boolean));
+  }
+  function select(node) { selected = node; details(); request(); }
+
+  const at = event => { const box = canvas.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+  const pick = (x, y) => {
+    const gx = (x - offsetX) / scale, gy = (y - offsetY) / scale;
+    return nodes.findLast(n => Math.hypot(n.x - gx, n.y - gy) <= n.r + 4 / scale) || null;
+  };
+  let drag = null;
+  canvas.addEventListener("pointerdown", event => {
+    const [x, y] = at(event);
+    drag = { x, y, node: pick(x, y), moved: false };
+    if (drag.node) drag.node.fixed = true;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", event => {
+    const [x, y] = at(event);
+    if (drag) {
+      const dx = x - drag.x, dy = y - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = loop.touched = true;
+      if (drag.node) { drag.node.x += dx / scale; drag.node.y += dy / scale; heat = Math.max(heat, .08); }
+      else { offsetX += dx; offsetY += dy; }
+      drag.x = x; drag.y = y;
+      tip.hidden = true;
+      request();
+      return;
+    }
+    const node = pick(x, y);
+    if (node !== hover) { hover = node; request(); }
+    tip.hidden = !node;
+    canvas.style.cursor = node ? "pointer" : "grab";
+    if (node) {
+      const issues = state.level === "runtime" ? "" : `${node.errors} erreur(s), ${node.warnings} alerte(s), `;
+      tip.textContent = `${node.label} : ${issues}${node.ms ? `${ms(node.ms)}, ` : ""}${node.out.length} sortante(s), ${node.in.length} entrante(s)`;
+      tip.style.left = `${Math.max(8, Math.min(x + 14, width - tip.offsetWidth - 8))}px`;
+      tip.style.top = `${Math.max(8, Math.min(y + 14, height - tip.offsetHeight - 8))}px`;
+    }
+  });
+  canvas.addEventListener("pointerup", () => {
+    if (!drag) return;
+    if (drag.node) drag.node.fixed = false;
+    if (!drag.moved) select(drag.node);
+    drag = null;
+  });
+  canvas.addEventListener("pointercancel", () => { if (drag && drag.node) drag.node.fixed = false; drag = null; });
+  canvas.addEventListener("pointerleave", () => { if (!drag) { hover = null; tip.hidden = true; request(); } });
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    const [x, y] = at(event), next = Math.max(.05, Math.min(8, scale * Math.exp(-event.deltaY * .0015)));
+    offsetX = x - (x - offsetX) * next / scale; offsetY = y - (y - offsetY) * next / scale;
+    scale = next; loop.touched = true;
+    enlarge();
+    request();
+  }, { passive: false });
+  addEventListener("resize", resize);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", recolor);
+
+  const option = ([value, label]) => el("option", { value }, label);
+  const coloring = el("select", { "aria-label": "Coloration", onchange: e => { state.color = e.target.value; if (!selected) details(); request(); } },
+    [["issues", "Couleur : problèmes"], ["complexity", "Couleur : complexité"],
+     ...DATA.profile ? [["time", "Couleur : temps mesuré"]] : []].map(option));
+  $("graph-filters").append(
+    el("select", { "aria-label": "Niveau de détail", onchange: e => {
+        state.level = e.target.value;
+        if (state.level === "runtime") coloring.value = state.color = "time";
+        loop.touched = false; load(); } },
+      [["file", "Fichiers"], ["class", "Classes"], ["symbol", "Symboles"],
+       ...DATA.profile ? [["runtime", "Appels mesurés"]] : []].map(option)),
+    coloring,
+    el("input", { type: "search", placeholder: "Chercher un nœud", "aria-label": "Chercher un nœud",
+                  oninput: e => { state.search = e.target.value.toLowerCase(); request(); } }),
+    ...Object.entries(RELATIONS).map(([kind, label]) => el("label", {},
+      el("input", { type: "checkbox", checked: true, onchange: e => { state.kinds[e.target.checked ? "add" : "delete"](kind); load(); } }),
+      el("span", { class: "swatch", style: { background: `var(--${kind})`, margin: "0" } }), label)),
+    el("button", { class: "icon", type: "button", style: { marginLeft: "0" }, onclick: () => { fit(); request(); } }, "Recentrer"),
+    el("span", { class: "hint", id: "graph-count" }));
+  recolor();
+  return { load, resize, recolor };
+})();
+
+$("theme").addEventListener("click", () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  graph.recolor();
+});
+
+document.title = `${DATA.name} - Dragon-Eyes`;
+$("title").textContent = DATA.name;
+$("root").textContent = DATA.root;
+renderIssues();
+renderSummary();
+renderMetrics();
+renderIncludes();
+renderProfile();
+renderHistory();
+graph.load();
+const wanted = location.hash.replace("#vue=", "");
+show(Object.hasOwn(TABS, wanted) ? wanted : "summary");
+</script>
+</body>
+</html>
