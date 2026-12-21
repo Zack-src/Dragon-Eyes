@@ -31,6 +31,25 @@ L'exécutable est dans `build/release/bin/`. Visual Studio ouvre directement le 
 solution `.sln` classique : `cmake --preset vs2022`. Si LLVM n'est pas trouvé, ajouter
 `-DLLVM_ROOT=<dossier>`.
 
+La première configuration télécharge les grammaires tree-sitter (versions figées, vérifiées par
+leur empreinte) : elle demande un accès à GitHub.
+
+### Ubuntu 22.04
+
+Ses paquets s'arrêtent à LLVM 15 et CMake 3.22, tous deux trop anciens. Sans droits
+d'administrateur, l'[archive officielle de LLVM 18](https://github.com/llvm/llvm-project/releases/tag/llvmorg-18.1.8)
+(`clang+llvm-18.1.8-x86_64-linux-gnu-ubuntu-18.04.tar.xz`, environ 1 Go) convient, avec un CMake
+récent (`pip install --user cmake`) :
+
+```console
+cmake --preset release -DLLVM_ROOT=$HOME/llvm
+cmake --build --preset release
+setarch $(uname -m) -R ctest --preset release
+```
+
+`setarch -R` évite que ThreadSanitizer refuse de démarrer à cause de l'adressage aléatoire du
+noyau. Essayé avec GCC 11.4.
+
 ## Projets reconnus
 
 Le chemin peut être un dossier ou un fichier. Dans un dossier, la première source trouvée sert :
