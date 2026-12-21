@@ -99,6 +99,14 @@ TEST("configuration Release") {
     CHECK(unitNamed(sources, "ignored.cpp") != nullptr);
 }
 
+TEST("projet Linux de Visual Studio : sa norme") {
+    const auto sources = loadProject(fromUtf8(FIXTURES "/linux/App.vcxproj"), Config{});
+    const auto* unit = unitNamed(sources, "app.cpp");
+    CHECK(unit != nullptr);
+    if (unit == nullptr) return;
+    CHECK(has(unit->arguments, "-std=gnu++20"));
+}
+
 TEST("Makefile") {
     const auto sources = loadProject(fromUtf8(FIXTURES "/makefile"), Config{});
     const auto* unit = unitNamed(sources, "tool.c");

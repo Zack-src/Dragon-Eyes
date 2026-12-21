@@ -204,6 +204,13 @@ std::string languageStandard(const std::string& value, bool isC) {
     return "c++14";  // Défaut de MSVC.
 }
 
+/// Les projets Linux nomment la norme autrement, avec les valeurs de GCC (« gnu++20 »).
+std::string linuxStandard(const std::string& value, bool isC) {
+    if (value.starts_with("c++") || value.starts_with("gnu++")) return isC ? "" : value;
+    const bool c = value.starts_with("c") || value.starts_with("gnu");
+    return isC && c ? value : "";
+}
+
 std::vector<std::string> compileArguments(const Evaluator& project, const Item& item,
                                           const fs::path& folder, bool isC) {
     const auto metadata = [&](const std::string& name) {
@@ -218,7 +225,9 @@ std::vector<std::string> compileArguments(const Evaluator& project, const Item& 
 
     std::vector<std::string> arguments;
     const std::string standard = metadata(isC ? "LanguageStandard_C" : "LanguageStandard");
-    arguments.push_back("-std=" + languageStandard(standard, isC));
+    const std::string linux =
+        linuxStandard(metadata(isC ? "CLanguageStandard" : "CppLanguageStandard"), isC);
+    arguments.push_back("-std=" + (linux.empty() ? languageStandard(standard, isC) : linux));
     for (const auto& define : splitList(metadata("PreprocessorDefinitions"))) {
         arguments.push_back("-D" + define);
     }
