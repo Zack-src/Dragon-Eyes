@@ -117,6 +117,8 @@ add_library(
   src/web/flow.cpp
   src/web/module.cpp
   src/web/react.cpp
+  src/web/route_check.cpp
+  src/web/routes.cpp
   src/web/security.cpp
   src/web/syntax.cpp
   src/web/web_lexer.cpp

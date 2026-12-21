@@ -54,7 +54,10 @@ NLOHMANN_JSON_SERIALIZE_ENUM(FactKind,
                               {FactKind::MissingKey, "missing-key"},
                               {FactKind::IndexKey, "index-key"},
                               {FactKind::NestedComponent, "nested-component"},
-                              {FactKind::StaleResponse, "stale-response"}})
+                              {FactKind::StaleResponse, "stale-response"},
+                              {FactKind::OpenRoute, "open-route"},
+                              {FactKind::UnlimitedRoute, "unlimited-route"},
+                              {FactKind::UnvalidatedRoute, "unvalidated-route"}})
 
 NLOHMANN_JSON_SERIALIZE_ENUM(ThreadContext, {{ThreadContext::None, "none"},
                                              {ThreadContext::Overlap, "overlap"},

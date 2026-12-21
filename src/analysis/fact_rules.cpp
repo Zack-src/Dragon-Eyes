@@ -142,6 +142,15 @@ constexpr FactRule kFactRules[] = {
      Category::Bug, Severity::Warning,
      "{} : une réponse lente peut écraser une plus récente",
      "Annuler la requête précédente (AbortController), ou ignorer sa réponse au nettoyage"},
+    {FactKind::OpenRoute, "security-route-auth", "Route qui modifie, sans contrôle d'accès",
+     Category::Security, Severity::Warning, "{} : modifie sans vérifier qui appelle",
+     "Ajouter le contrôle d'accès sur la route ou son routeur, si elle n'est pas publique"},
+    {FactKind::UnlimitedRoute, "security-route-limit", "Connexion ou inscription sans limite",
+     Category::Security, Severity::Warning, "{} : nombre d'essais illimité",
+     "Ajouter un limiteur de requêtes, par adresse et par compte"},
+    {FactKind::UnvalidatedRoute, "security-route-input", "Corps de requête non validé",
+     Category::Security, Severity::Info, "{} : lit req.body sans le valider",
+     "Valider le corps par un schéma avant de s'en servir"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

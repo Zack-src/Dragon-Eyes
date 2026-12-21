@@ -11,6 +11,7 @@
 #include "dragon_eyes/model.hpp"
 #include "web/fixed.hpp"
 #include "web/flow.hpp"
+#include "web/routes.hpp"
 
 namespace dragon_eyes::web {
 
@@ -43,6 +44,7 @@ struct Module {
     std::set<std::string> unguarded;  ///< Fonctions async qui laissent sortir leurs erreurs.
     std::vector<FunctionFlow> flows;  ///< Par fonction ; vide pour le moteur générique.
     Proofs proofs;  ///< Ce qui permet de taire une requête faite de textes fixes.
+    Routing routing;  ///< Routeurs et routes déclarés.
     std::set<std::string> attributes;  ///< Noms lus après un point (moteur générique).
     bool broken = false;                             ///< Erreurs de syntaxe.
 };

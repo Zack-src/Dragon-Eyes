@@ -377,6 +377,7 @@ public:
         // La preuve coûte : seuls les fichiers qui assemblent des requêtes, ou qui appellent,
         // la méritent, et l'arbre doit être lu en entier.
         if (!module_.broken) module_.proofs = proveQueries(root, code_, queries_);
+        if (!module_.broken) module_.routing = readRouting(root, code_);
         markUnusedImports();
         markExports();
         return std::move(module_);

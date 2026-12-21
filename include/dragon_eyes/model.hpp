@@ -76,6 +76,9 @@ enum class FactKind {
     IndexKey,
     NestedComponent,
     StaleResponse,
+    OpenRoute,
+    UnlimitedRoute,
+    UnvalidatedRoute,
 };
 
 struct Fact {
