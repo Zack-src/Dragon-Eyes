@@ -23,7 +23,7 @@ Ordre proposé : composant existant non utilisé, composants en double, cohéren
 
 | | Feature | Ce qui serait signalé | Taille |
 | --- | --- | --- | --- |
-| ★ | Front contre back | Route appelée qui n'existe pas, mauvaise méthode, champs envoyés différents des champs lus, route jamais appelée | M |
+| ★ | Front contre back (fait : `bug-api-route`, `bug-api-method`, `bug-api-body` ; routes jamais appelées non signalées) | Route appelée qui n'existe pas, mauvaise méthode, champs envoyés différents des champs lus, route jamais appelée | M |
 | | Traductions | Texte en dur au lieu de `t()`, clé absente d'une langue, clé inutilisée | P |
 | | Code mort élargi | Exports, fichiers et dépendances de `package.json` jamais utilisés | M |
 | | Variables d'environnement | Lues mais absentes de `.env`, ou déclarées et jamais lues | P |
@@ -44,10 +44,10 @@ Ordre proposé : composant existant non utilisé, composants en double, cohéren
 
 | Feature | Taille |
 | --- | --- |
-| Abonnement sans nettoyage : `addEventListener` ou `setInterval` jamais retiré | P |
-| `await` en boucle sur des appels qui pourraient être parallèles | P |
-| Mutation d'état React : `state.push()`, `.sort()` sur une prop | M |
-| Erreur avalée : `.catch(() => undefined)` sans rien montrer à l'utilisateur | P |
+| Abonnement sans nettoyage (fait : `bug-effect-cleanup`) : `addEventListener` ou `setInterval` jamais retiré | P |
+| `await` en boucle sur des appels qui pourraient être parallèles (fait : `perf-sequential-await`) | P |
+| Mutation d'état React (fait : `bug-state-mutation`) : `state.push()`, `.sort()` sur une prop | M |
+| Erreur avalée (fait : `bug-swallowed-error`) : `.catch(() => undefined)` sans rien montrer à l'utilisateur | P |
 | Analyse avec les types TypeScript (`any` qui se propage, promesse testée comme booléen), avec le compilateur TypeScript | G |
 
 ## 5. SQL
@@ -63,7 +63,7 @@ Ordre proposé : composant existant non utilisé, composants en double, cohéren
 
 | | Feature | Taille |
 | --- | --- | --- |
-| ★ | Scan des seuls fichiers modifiés (`--diff`), pour la CI et avant un commit | M |
+| ★ | Scan des seuls fichiers modifiés (`--diff`) (fait : `scan --diff`), pour la CI et avant un commit | M |
 | ★ | Cache par fichier : ne réanalyser que ce qui a changé | M |
 | | Regrouper les signalements répétés (un doublon présent dans quatre fichiers) | M |
 | | Expliquer un signalement : le chemin de la donnée, étape par étape | M |
