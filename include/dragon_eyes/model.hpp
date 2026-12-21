@@ -84,6 +84,9 @@ enum class FactKind {
     SwallowedError,
     StateMutation,
     SequentialAwait,
+    UnknownRoute,  ///< Requête qu'aucune route ne sert.
+    WrongMethod,
+    BodyMismatch,  ///< Champs envoyés et lus sous des noms différents.
     RawElement,    ///< Balise HTML écrite à la main dans du JSX ; « balise\tclasses ».
     StyleVariant,  ///< Variante de style d'un composant ; « nom\tclasses ».
     ComponentShape,  ///< Arbre JSX d'un composant : un trait par ligne.

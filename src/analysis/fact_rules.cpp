@@ -167,6 +167,14 @@ constexpr FactRule kFactRules[] = {
     {FactKind::SequentialAwait, "perf-sequential-await", "Attentes en série dans une boucle",
      Category::Performance, Severity::Info, "{} : chaque tour attend le précédent",
      "Lancer les lectures ensemble avec Promise.all(), par lots si elles sont nombreuses"},
+    {FactKind::UnknownRoute, "bug-api-route", "Requête vers une route qui n'existe pas",
+     Category::Bug, Severity::Warning, "{} : aucune route du serveur ne répond à ce chemin",
+     "Corriger l'adresse, ou déclarer la route"},
+    {FactKind::WrongMethod, "bug-api-method", "Requête avec une méthode que la route n'accepte pas",
+     Category::Bug, Severity::Warning, "{} : méthode non servie",
+     "Employer la méthode de la route, ou déclarer celle-ci"},
+    {FactKind::BodyMismatch, "bug-api-body", "Champs envoyés différents des champs lus",
+     Category::Bug, Severity::Info, "{}", "Donner au champ le même nom des deux côtés"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

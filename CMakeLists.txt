@@ -117,8 +117,10 @@ add_library(
   src/util/process.cpp
   src/util/secret_names.cpp
   src/util/sql.cpp
+  src/web/api_check.cpp
   src/web/api_reader.cpp
   src/web/api_routes.cpp
+  src/web/api_table.cpp
   src/web/api_values.cpp
   src/web/fixed.cpp
   src/web/flow.cpp

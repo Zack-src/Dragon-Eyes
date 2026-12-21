@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "util/files.hpp"
+#include "web/api_check.hpp"
 #include "web/frontend.hpp"
 #include "web/route_check.hpp"
 #include "web/module.hpp"
@@ -315,12 +316,14 @@ public:
     void run() {
         for (std::size_t i = 0; i < modules_.size(); ++i) collectProofs(i);
         dropFixedQueries();
-        web::checkRoutes(modules_, [this](const web::Module& module, const std::string& name) {
+        const web::ModuleOf moduleOf = [this](const web::Module& module, const std::string& name) {
             const auto binding = module.imports.find(name);
             if (binding == module.imports.end()) return modules_.size();
             const web::Module* from = source(module, binding->second);
             return from ? static_cast<std::size_t>(from - modules_.data()) : modules_.size();
-        });
+        };
+        web::checkRoutes(modules_, moduleOf);
+        web::checkApi(modules_, moduleOf);
         for (auto& module : modules_) {
             local_.clear();
             for (const auto& function : module.functions) local_.emplace(function.name, &function);
