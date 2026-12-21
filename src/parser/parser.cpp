@@ -25,6 +25,9 @@ const std::vector<std::string>& warningFlags() {
         "-Wno-unknown-warning-option", "-Wno-unused-command-line-argument",
         "-Wno-pragma-once-outside-header", "-Wno-unknown-pragmas", "-Wno-ignored-pragma-intrinsic",
         "-Wno-microsoft", "-Wno-unused-function",
+        // Le compilateur du projet les admet : MSVC accepte du C++17 en mode C++14.
+        "-Wno-c++14-extensions", "-Wno-c++17-extensions", "-Wno-c++20-extensions",
+        "-Wno-c++23-extensions",
         "-Wno-unneeded-internal-declaration",  // Voir maint-dead-code.
         "-Wno-range-loop-construct",           // Fait double emploi avec perf-range-copy.
         "-D_CRT_SECURE_NO_WARNINGS",           // security-dangerous-function est plus précise.
