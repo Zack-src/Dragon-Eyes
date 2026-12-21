@@ -1,0 +1,157 @@
+# Cahier des Charges – Dragon-Eyes
+
+## 1. Présentation Générale
+
+**Nom du projet :** Dragon-Eyes
+**Type de projet :** Scanner et analyseur statique/dynamique multi-plateforme pour projets de code source
+**Langage principal :** C++
+**Plateformes cibles :** Windows (Futur : Linux avec compatibilité native pour les deux environnements)
+**Objectif principal :** Fournir une analyse avancée d’un projet logiciel permettant de :
+
+  * Visualiser graphiquement les dépendances et interactions entre fichiers/modules
+  * Proposer des améliorations en termes de performance, sécurité et maintenabilité
+  * Identifier des problèmes potentiels de conception ou de code
+  * Offrir un outil extensible et intégrable dans des environnements CI/CD ou IDE
+
+---
+
+## 2. Objectifs Fonctionnels
+
+### 2.1. Analyse de Projet
+
+* Support initial des projets Visual Studio (`.sln`, `.vcxproj`) et compatibilité avec les projets Linux basés sur Makefile ou compilation directe (Futur : CMake).
+* Analyse syntaxique et sémantique des fichiers suivants : `.cpp`, `.hpp`, `.c`, `.h`, etc.
+* Fonctionnalités attendues :
+
+  * Extraction et indexation des fonctions, classes, templates
+  * Suivi des appels de fonction inter-fichiers et intra-modules
+  * Suivi des déclarations et utilisations de variables globales
+  * Cartographie des directives `#include` et dépendances croisées
+  * Détection d’héritages multiples, composition, dépendances indirectes
+
+### 2.2. Suggestions d’Amélioration
+
+* Analyse stylistique et recommandations modernes
+* Simplifications :
+
+  * Détection de conditions ou boucles trop complexes (score de complexité)
+  * Refactorisation suggérée de fonctions
+* Optimisations :
+
+  * Appels redondants, accès inefficaces en mémoire, constructions coûteuses en boucle
+
+### 2.3. Détection de Problèmes
+
+* **Problèmes de sécurité :**
+
+  * Appels à des fonctions dangereuses
+  * Traitement d’entrées utilisateur sans validation
+  * Comparaisons ou cast dangereux
+* **Anomalies de code :**
+
+  * Fuites mémoire (à l’aide d’analyse de code et profils d’exécution)
+  * Déréférencement de pointeur null
+  * Utilisation de variables non initialisées
+* **Code smell :**
+
+  * Fonctions trop longues ou trop de paramètres
+  * Classes ayant trop de responsabilités
+  * Duplications de logique dans plusieurs modules
+
+---
+
+## 3. Visualisation & Interface
+
+### 3.1. Carte Graphique de Dépendances
+
+* Graphe orienté dynamique :
+
+  * Noeuds = fichiers, classes, fonctions
+  * Arcs = appels de fonction, dépendances, inclusions, héritage
+* Fonctions :
+
+  * Zoom, déplacement, survol interactif
+  * Filtrage par type de relation (appel, include, usage de variable globale)
+  * Mise en évidence des zones critiques (couleur, taille des nœuds)
+
+### 3.2. Interface Utilisateur
+
+* Interface CLI avec commandes comme :
+
+  * `dragon-eyes scan ./src/`
+  * `dragon-eyes graph --include-only`
+  * `dragon-eyes export --format=json`
+* Interface graphique (GUI) :
+
+  * Affichage du graphe
+  * Tableaux des warnings, suggestions, scores
+  * Vue chronologique des modifications (si couplé avec Git)
+
+---
+
+## 4. Extensibilité
+
+### 4.1. Support Multi-langage (futur : Python, Rust, React ect...)
+
+* Langages visés :
+
+  * Python : analyse via `ast` et `tokenize`
+  * JavaScript : parseurs Babel / Esprima
+  * Rust : librairies Syn et Crate
+* Intégration de build-systems :
+
+  * CMake, Meson, autotools, etc.
+* Support de formats de config JSON, YAML, TOML
+
+### 4.2. Plugin System
+
+* Base plugin C++ avec interface commune (interface virtuelle / factory)
+* Possibilité d'ajouter :
+
+  * Nouvelles règles d'analyse
+  * Moteurs d'export personnalisés
+  * Connecteurs vers des plateformes externes (VSCode, GitLab)
+
+---
+
+## 5. Évolution à long terme
+
+* Plugin IDE : VSCode, Visual Studio, CLion
+
+---
+
+## 6. Analyse Dynamique (future)
+
+### 6.1. Objectifs
+
+* Identifier les points chauds de consommation CPU/RAM
+* Repérer les crashs ou anomalies à l’exécution
+* Suivre le comportement réel du code compilé en conditions contrôlées
+
+### 6.2. Fonctionnalités
+
+| Fonction             | Description                                     |
+| -------------------- | ----------------------------------------------- |
+| Profiling            | Temps moyen / max par fonction, nombre d’appels |
+| Crash reporting      | Stack trace, fichier, ligne, contexte           |
+| Allocation tracking  | Détection des fuites et allocations massives    |
+| Heatmap              | Coloration du code exécuté le plus fréquemment  |
+| Call graph dynamique | Suivi en temps réel des appels imbriqués        |
+| Thread watcher       | Surveillance des threads actifs, blocages       |
+
+### 6.3. Implémentation
+
+* **Instrumentation statique :** Clang passes, LLVM IR rewrite
+* **Instrumentation dynamique :**
+
+  * Linux : `LD_PRELOAD`, `valgrind`, `perf`
+  * Windows : MinHook, Detours, Application Verifier
+* **Outils tiers intégrés :** Sanitizers, AddressSanitizer, LeakSanitizer, ThreadSanitizer
+
+### 6.4. Interface
+
+* Commande CLI : `dragon-eyes profile ./bin/app`
+* Visualisation dans GUI avec heatmap du code source
+* Export de rapports interactifs HTML ou dashboards JSON
+
+---

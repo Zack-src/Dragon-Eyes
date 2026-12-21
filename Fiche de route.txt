@@ -1,0 +1,162 @@
+## Fiche de route du projet Dragon‑Eyes
+
+### Objectif général
+
+Développer une plateforme C++ modulable pour l’analyse statique et dynamique de code, extensible via plugins et dotée d’interfaces CLI/GUI.
+
+### Cadence et méthodologie
+
+* **Méthode Agile** : sprints de 2 semaines
+* **Durée totale estimée** : \~10 sprints (5 mois)
+* **Livrables fréquents** : fin de chaque sprint
+
+---
+
+### Phase 0 – Préparation (Sprint 0, 2 semaines)
+
+1. **Relecture et clarification du cahier des charges**
+
+   * Identifier les exigences fonctionnelles et non-fonctionnelles
+   * Définir les critères d’acceptation
+2. **Mise en place de l’environnement de développement**
+
+   * Configuration CMake multi-plateforme
+   * Intégration Git, conventions de commit
+   * Choix des dépendances (LLVM, Graphviz, Qt…)
+3. **Réalisation d’un prototype minimal**
+
+   * Hello world CLI + build CMake
+   * Vérification du pipeline CI
+
+---
+
+### Phase 1 – Infrastructure & architecture (Sprints 1–2, 4 semaines)
+
+1. **Structure du dépôt**
+
+   * Validation du schéma de dossiers (include/, src/, tests/, etc.)
+2. **Scripts et outils**
+
+   * Linter, formatter (clang-format, clang-tidy)
+   * Script de génération de code et de documentation
+3. **CI/CD initiale**
+
+   * GitHub Actions : build, tests unitaires
+   * Configuration couverture de code
+
+---
+
+### Phase 2 – Module Core : analyse statique (Sprints 3–5, 6 semaines)
+
+1. **Parser C/C++**
+
+   * Intégration LLVM/Clang pour AST
+   * API de navigation dans l’arbre syntaxique
+2. **Indexation des symboles**
+
+   * Extraction des fonctions, classes, variables
+   * Base de données interne (JSON ou SQLite)
+3. **Règles d’analyse**
+
+   * Sécurité (buffer overflow…), performance, style
+   * Moteur de règles configurables
+4. **Génération de graphes**
+
+   * Dépendances entre fichiers, appels de fonctions
+   * Export DOT/PNG via Graphviz
+
+---
+
+### Phase 3 – Interface CLI & export (Sprint 6, 2 semaines)
+
+1. **Commandes principales**
+
+   * `scan`, `analyze`, `graph`, `export`
+2. **Options et configurations**
+
+   * Fichiers de config (YAML/TOML)
+   * Profils (fast, thorough…)
+3. **Export de rapports**
+
+   * JSON, HTML statique
+
+---
+
+### Phase 4 – Système de plugins (Sprints 7–8, 4 semaines)
+
+1. **API externe**
+
+   * Interface virtuelle C++ pour les plugins
+   * Découverte dynamique (dlopen / LoadLibrary)
+2. **Documentation pour les développeurs**
+
+   * Exemple de plugin (analyse Python, JS)
+3. **Tests d’intégration**
+
+   * Chargement de plugins tiers
+
+---
+
+### Phase 5 – Analyse dynamique et instrumentation (Sprints 9–10, 4 semaines)
+
+1. **Instrumentation LLVM / LD\_PRELOAD**
+
+   * Insertion de hooks d’exécution
+2. **Collecte de métriques**
+
+   * CPU, mémoire, temps d’exécution
+3. **Rapports dynamiques**
+
+   * Heatmaps, graphiques d’exécution
+
+---
+
+### Phase 6 – Tests, QA et CI/CD avancé (Sprint 11, 2 semaines)
+
+1. **Tests unitaires et d’intégration**
+
+   * Couverture > 80 %
+2. **Tests cross-platform**
+
+   * Windows, Linux, macOS
+3. **Pipeline CI/CD**
+
+   * Builds automatisés, packaging (deb, rpm, nuget)
+
+---
+
+### Phase 7 – Documentation et exemples (Sprint 12, 2 semaines)
+
+1. **Guide utilisateur**
+
+   * Installation, commandes, tutoriels
+2. **Guide développeur**
+
+   * Architecture interne, écriture de règles, plugins
+3. **Exemples de projets**
+
+   * Répertoire `examples/` avec cas d’usage
+
+---
+
+### Phase 8 – Beta, retours et correction (Sprint 13, 2 semaines)
+
+1. **Lancement de la version beta**
+2. **Collecte de feedback utilisateurs**
+3. **Corrections critiques et ajustements**
+
+---
+
+### Phase 9 – Release 1.0 et déploiement (Sprint 14, 2 semaines)
+
+1. **Bump de version**
+2. **Packaging et distribution**
+3. **Annonce (blog, réseaux sociaux)**
+
+---
+
+### Phase 10 – Maintenance et roadmap évolutive
+
+* **Support utilisateur** et tickets
+* **Suivi des issues GitHub**
+* **Planification des features v2** : IDE plugins, web UI, CI as a service
