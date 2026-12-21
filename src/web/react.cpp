@@ -33,18 +33,6 @@ bool isJsx(std::string_view type) {
     return type == "jsx_element" || type == "jsx_self_closing_element" || type == "jsx_fragment";
 }
 
-/// Appelle `visit` sur chaque nœud sous `root`, sans récursion.
-template <typename Visit>
-void walk(TSNode root, const Visit& visit) {
-    std::vector<TSNode> pending{root};
-    while (!pending.empty()) {
-        const TSNode node = pending.back();
-        pending.pop_back();
-        visit(node);
-        for (const TSNode child : childrenOf(node)) pending.push_back(child);
-    }
-}
-
 /// « useState » pour `useState()` comme pour `React.useState()`, sinon vide.
 std::string_view hookOf(TSNode call, std::string_view source) {
     if (typeOf(call) != "call_expression") return {};
@@ -309,6 +297,21 @@ TSNode listCallback(TSNode call, std::string_view source) {
     return isFunctionNode(typeOf(callback)) ? callback : TSNode{};
 }
 
+/// Liste écrite dans le code, ou simple compte : son ordre ne change jamais.
+bool isFixedList(TSNode call, std::string_view source) {
+    const TSNode callee = field(call, "function");
+    const TSNode object = field(callee, "object");
+    if (textOf(object, source) == "Array") {
+        const std::vector<TSNode> arguments = argumentsOf(call);
+        return !arguments.empty() && typeOf(arguments.front()) == "object";
+    }
+    if (typeOf(object) == "array") return true;
+    const std::string_view name = textOf(object, source);
+    return name.size() > 1 && std::ranges::all_of(name, [](char c) {
+               return isUpper(c) || c == '_' || std::isdigit(static_cast<unsigned char>(c)) != 0;
+           });
+}
+
 void checkList(TSNode call, std::string_view source, std::vector<ReactFinding>& found) {
     const TSNode callback = listCallback(call, source);
     if (ts_node_is_null(callback)) return;
@@ -319,7 +322,7 @@ void checkList(TSNode call, std::string_view source, std::vector<ReactFinding>& 
         const TSNode key = keyOf(element, source, spread);
         if (ts_node_is_null(key)) {
             if (!spread) found.push_back({FactKind::MissingKey, element, {}});
-        } else if (isPosition(key, index, source)) {
+        } else if (isPosition(key, index, source) && !isFixedList(call, source)) {
             found.push_back({FactKind::IndexKey, key, std::string(index)});
         }
     }

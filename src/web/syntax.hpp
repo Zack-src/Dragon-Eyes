@@ -23,6 +23,18 @@ Tree parseWith(const TSLanguage* grammar, std::string_view source);
 
 std::vector<TSNode> childrenOf(TSNode node);
 
+/// Appelle `visit` sur chaque nœud sous `root`, sans récursion.
+template <typename Visit>
+void walk(TSNode root, const Visit& visit) {
+    std::vector<TSNode> pending{root};
+    while (!pending.empty()) {
+        const TSNode node = pending.back();
+        pending.pop_back();
+        visit(node);
+        for (const TSNode child : childrenOf(node)) pending.push_back(child);
+    }
+}
+
 /// Texte d'un nœud sur une ligne, abrégé, pour un message.
 std::string excerpt(TSNode node, std::string_view source);
 

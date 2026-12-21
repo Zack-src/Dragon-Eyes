@@ -1,6 +1,7 @@
 #include "web/web_parser.hpp"
 
 #include <algorithm>
+#include <map>
 #include <regex>
 #include <set>
 #include <unordered_map>
@@ -218,6 +219,68 @@ private:
     std::vector<Alias> aliases_;
 };
 
+// --- Requêtes faites de textes fixes ---------------------------------------------------
+
+/// Vérifie les preuves qui dépendent de paramètres : tous les appelants connus doivent donner du
+/// fixe, et la fonction ne doit être atteinte que par ces appels.
+class Fixedness {
+public:
+    /// `id` : la fonction commençant à cet octet ; les appels et mentions sont ensuite déclarés.
+    void declare(std::size_t module, const FunctionInfo& function,
+                 const std::vector<std::vector<std::string>>& parameters) {
+        ids_[{module, static_cast<unsigned>(function.startOffset)}] = function.id;
+        layouts_[function.id] = &parameters;
+    }
+    void called(const std::string& id, std::size_t module, const web::CallProof& call) {
+        calls_[id].emplace_back(module, &call);
+    }
+    void escaped(const std::string& id) { escaped_.insert(id); }
+
+    bool holds(std::size_t module, const web::Proof& proof) const {
+        std::set<std::string> visited;
+        return check(module, proof, visited);
+    }
+
+private:
+    bool check(std::size_t module, const web::Proof& proof,
+               std::set<std::string>& visited) const {
+        if (proof.unknown) return false;
+        return std::ranges::all_of(proof.needs, [&](const web::Need& need) {
+            const auto id = ids_.find({module, need.function});
+            return id != ids_.end() && allCallers(id->second, need, visited);
+        });
+    }
+
+    bool allCallers(const std::string& id, const web::Need& need,
+                    std::set<std::string>& visited) const {
+        const auto sites = calls_.find(id);
+        if (escaped_.contains(id) || sites == calls_.end()) return false;
+        // Une récursion n'apporte rien de neuf.
+        if (!visited.insert(id + "#" + std::to_string(need.parameter) + need.key).second) {
+            return true;
+        }
+        return std::ranges::all_of(sites->second, [&](const auto& site) {
+            const auto& [module, call] = site;
+            // Non fourni : la valeur par défaut, écrite dans le code.
+            if (need.parameter >= call->arguments.size()) return true;
+            const web::ArgumentProof& argument = call->arguments[need.parameter];
+            if (need.key.empty() || !argument.object) {
+                return check(module, argument.whole, visited);
+            }
+            const auto property = argument.properties.find(need.key);
+            return property == argument.properties.end() ||
+                   check(module, property->second, visited);
+        });
+    }
+
+    std::map<std::pair<std::size_t, unsigned>, std::string> ids_;
+    std::unordered_map<std::string, const std::vector<std::vector<std::string>>*> layouts_;
+    std::unordered_map<std::string,
+                       std::vector<std::pair<std::size_t, const web::CallProof*>>>
+        calls_;
+    std::set<std::string> escaped_;
+};
+
 // --- Liaison des noms ------------------------------------------------------------------
 
 using Targets = std::vector<const FunctionInfo*>;
@@ -238,6 +301,8 @@ public:
     }
 
     void run() {
+        for (std::size_t i = 0; i < modules_.size(); ++i) collectProofs(i);
+        dropFixedQueries();
         for (auto& module : modules_) {
             local_.clear();
             for (const auto& function : module.functions) local_.emplace(function.name, &function);
@@ -260,6 +325,49 @@ public:
     }
 
 private:
+    void index(const web::Module& module) {
+        local_.clear();
+        for (const auto& function : module.functions) local_.emplace(function.name, &function);
+    }
+
+    /// Qui appelle quoi, et avec quoi.
+    void collectProofs(std::size_t position) {
+        const web::Module& module = modules_[position];
+        index(module);
+        for (std::size_t i = 0; i < module.flows.size(); ++i) {
+            fixed_.declare(position, module.functions[i], module.flows[i].parameters);
+        }
+        for (const web::CallProof& call : module.proofs.calls) {
+            const web::Reference reference{call.object, call.name, {}, 0, true, false};
+            for (const FunctionInfo* target : targets(module, nullptr, reference)) {
+                fixed_.called(target->id, position, call);
+            }
+        }
+        for (const std::string& name : module.proofs.mentions) {
+            const web::Reference reference{{}, name, {}, 0, false, false};
+            for (const FunctionInfo* target : targets(module, nullptr, reference)) {
+                fixed_.escaped(target->id);
+            }
+        }
+    }
+
+    /// Retire le signalement des requêtes dont rien ne peut varier.
+    void dropFixedQueries() {
+        for (std::size_t i = 0; i < modules_.size(); ++i) {
+            web::Module& module = modules_[i];
+            for (const web::QueryProof& query : module.proofs.queries) {
+                if (!fixed_.holds(i, query.proof)) continue;
+                const auto proven = [&](const Fact& fact) {
+                    return fact.kind == FactKind::ConcatenatedQuery &&
+                           fact.location.line == query.line &&
+                           fact.location.column == query.column;
+                };
+                std::erase_if(module.file.facts, proven);
+                for (auto& function : module.functions) std::erase_if(function.facts, proven);
+            }
+        }
+    }
+
     /// Désigne la cible de chaque appel du flux et range ses arguments selon ses paramètres.
     void linkFlow(web::Module& module, std::size_t index) const {
         FunctionInfo& function = module.functions[index];
@@ -348,6 +456,7 @@ private:
     const Resolver& resolver_;
     std::unordered_multimap<std::string, const FunctionInfo*> local_;
     std::set<std::string> unguarded_;
+    Fixedness fixed_;
     std::unordered_map<std::string, const std::vector<std::vector<std::string>>*> layouts_;
 };
 

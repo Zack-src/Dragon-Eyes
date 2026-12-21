@@ -110,6 +110,7 @@ add_library(
   src/util/lexer.cpp
   src/util/process.cpp
   src/util/secret_names.cpp
+  src/web/fixed.cpp
   src/web/flow.cpp
   src/web/module.cpp
   src/web/react.cpp
