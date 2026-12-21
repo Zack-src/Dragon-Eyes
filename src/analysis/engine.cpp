@@ -130,6 +130,12 @@ void analyze(Project& project, const RuleSet& rules, const Config& config) {
         return std::tie(b.severity, a.location.file, a.location.line, a.location.column, a.ruleId) <
                std::tie(a.severity, b.location.file, b.location.line, b.location.column, b.ruleId);
     });
+    // Deux lectures d'un même fichier (projets d'une solution) disent la même chose.
+    const auto repeated = std::ranges::unique(issues, [](const Issue& a, const Issue& b) {
+        return std::tie(a.location.file, a.location.line, a.location.column, a.ruleId, a.message) ==
+               std::tie(b.location.file, b.location.line, b.location.column, b.ruleId, b.message);
+    });
+    issues.erase(repeated.begin(), repeated.end());
     project.issues = std::move(issues);
 
     unsigned codeLines = 0;
