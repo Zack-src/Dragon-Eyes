@@ -24,13 +24,18 @@ std::string extractionAdvice(const Metrics& metrics, const std::string& fallback
 
 using Measure = unsigned (*)(const FunctionInfo&);
 
+/// « describe(...) » regroupe des tests : sa longueur est celle de la suite.
+bool isTestSuite(const FunctionInfo& function) {
+    return function.name.starts_with("describe(") || function.name.starts_with("describe.");
+}
+
 void addMetricRule(RuleSet& rules, RuleInfo info, int defaultThreshold, Measure measure,
                    const std::string& label, const std::string& fallback) {
     addRule(rules, std::move(info), [=](const RuleContext& context) {
         const auto threshold = static_cast<unsigned>(context.number("threshold", defaultThreshold));
         for (const auto& function : context.project().functions) {
             const unsigned value = measure(function);
-            if (!function.isDefinition || value <= threshold) continue;
+            if (!function.isDefinition || value <= threshold || isTestSuite(function)) continue;
             context.report(function.location,
                            function.qualifiedName + " : " + label + " " + std::to_string(value) +
                                " (seuil " + std::to_string(threshold) + ")",

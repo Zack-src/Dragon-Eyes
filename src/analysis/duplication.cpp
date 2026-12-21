@@ -4,6 +4,7 @@
 // reste détectée. Une empreinte glissante trouve les candidats, étendus ensuite au maximum.
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string_view>
 #include <unordered_map>
@@ -41,7 +42,8 @@ std::vector<Body> collectBodies(const RuleContext& context, std::size_t window) 
     std::unordered_map<std::string, LexedFile> files;
     std::vector<Body> bodies;
     for (const auto& function : context.project().functions) {
-        if (!function.isDefinition) continue;
+        // Les blocs d'une suite de tests se ressemblent par nature ; chaque test reste comparé.
+        if (!function.isDefinition || function.name.starts_with("describe(")) continue;
         const auto [file, inserted] = files.try_emplace(function.location.file);
         if (inserted) file->second = lexFile(function.location.file, context.source(function.location.file));
         const auto& tokens = file->second.tokens;
@@ -128,9 +130,22 @@ private:
         return length;
     }
 
-    void report(Position original, Position copy, std::size_t length) const {
+    /// Une fonction et celle qui la contient voient la même copie : une fois suffit.
+    bool alreadyReported(const Body& body, std::size_t first, std::size_t last) {
+        const std::size_t from = body.tokens[first].offset;
+        const std::size_t to = body.tokens[last].offset;
+        auto& ranges = reported_[body.function->location.file];
+        const bool covered = std::ranges::any_of(ranges, [&](const auto& range) {
+            return range.first <= from && to <= range.second;
+        });
+        if (!covered) ranges.emplace_back(from, to);
+        return covered;
+    }
+
+    void report(Position original, Position copy, std::size_t length) {
         const Body& first = bodies_[original.body];
         const Body& second = bodies_[copy.body];
+        if (alreadyReported(second, copy.offset, copy.offset + length - 1)) return;
         const unsigned start = second.tokens[copy.offset].line;
         const unsigned end = second.tokens[copy.offset + length - 1].line;
         context_.report({second.function->location.file, start, 1},
@@ -146,6 +161,7 @@ private:
     std::size_t window_;
     double minimumLines_;
     std::unordered_map<std::uint64_t, Position> seen_;
+    std::map<std::string, std::vector<std::pair<std::size_t, std::size_t>>> reported_;
 };
 
 }  // namespace
