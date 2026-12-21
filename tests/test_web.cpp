@@ -46,7 +46,7 @@ TEST("web : failles repérées") {
     CHECK_EQ(occurrences(project, "security-shell-command"), 1);
     CHECK_EQ(occurrences(project, "security-dynamic-code"), 1);
     CHECK_EQ(occurrences(project, "security-xss"), 2);
-    CHECK_EQ(occurrences(project, "bug-missing-await"), 1);
+    CHECK_EQ(occurrences(project, "bug-missing-await"), 2);
 }
 
 TEST("web : saisies suivies d'une fonction à l'autre") {
@@ -79,13 +79,14 @@ TEST("web : règles React") {
     CHECK_EQ(occurrences(project, "bug-missing-key"), 1);
     CHECK_EQ(occurrences(project, "bug-index-key"), 1);
     CHECK_EQ(occurrences(project, "perf-nested-component"), 1);
+    CHECK_EQ(occurrences(project, "bug-stale-response"), 2);
 }
 
 TEST("web : code correct sans signalement") {
     const Project project = scanWeb("clean");
     test::printIssues(project);
     CHECK(project.issues.empty());
-    CHECK_EQ(project.files.size(), std::size_t{7});  // Sans dist/.
+    CHECK_EQ(project.files.size(), std::size_t{8});  // Sans dist/.
     CHECK_EQ(project.incompleteUnits, std::size_t{0});
 }
 
