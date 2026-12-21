@@ -88,6 +88,19 @@ TEST("web : suites de tests, copies imbriquées et journal attendu") {
     CHECK_EQ(occurrences(project, "bug-missing-await"), 0);
 }
 
+TEST("web : application importée, imports de types et validations reconnues") {
+    const Project project = scanWeb("imported");
+    test::printIssues(project);
+    // Seule reste la suppression sans contrôle d'accès.
+    CHECK_EQ(occurrences(project, "security-route-auth"), 1);
+    CHECK_EQ(occurrences(project, "maint-include-cycle"), 0);
+    CHECK_EQ(occurrences(project, "security-sql-injection"), 0);
+    CHECK_EQ(occurrences(project, "security-xss"), 0);
+    CHECK_EQ(occurrences(project, "bug-stale-response"), 0);
+    CHECK_EQ(occurrences(project, "security-route-limit"), 0);
+    CHECK_EQ(occurrences(project, "security-route-input"), 0);
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
