@@ -103,6 +103,22 @@ React : hooks sous condition ou après un retour (`bug-hook-order`), dépendance
 `async`, liste sans `key` ou indexée par position, composant défini dans un composant, et
 chargement relancé dont la réponse tardive n'est pas écartée (`bug-stale-response`).
 
+Habitudes à risque, signalées seulement quand le doute n'est pas permis :
+
+- `bug-effect-cleanup` : écouteur (`window`, `document`, ref) ou `setInterval` posé par un effet et
+  jamais retiré. Un objet créé dans l'effet, `{ once }`, `{ signal }` ou un nettoyage rendu par une
+  fonction inconnue font taire la règle ;
+- `bug-swallowed-error` : `.catch(() => undefined)`, `null` ou `{}` dont le résultat n'est lu par
+  personne. Un commentaire, un échec sans conséquence (`play()`, `close()`...) ou un retour arrière
+  dans un `catch` sont admis ;
+- `bug-state-mutation` : `push`, `splice`, `sort` ou `reverse` sur un tableau venu de `useState` ou
+  des props ;
+- `perf-sequential-await` : lectures (`get…`, `fetch…`, `find…`) attendues une à une dans un
+  `for...of`, sans autre instruction que le rangement du résultat. Un commentaire suffit à dire que
+  l'ordre est voulu.
+
+Les fichiers de test ne sont pas jugés sur les erreurs avalées ni les attentes en série.
+
 Composants : quand un `Button`, `TextField`, `Select`, `DataTable` ou `Dialog` du projet est importé
 par au moins deux fichiers, la balise écrite à la main ailleurs est signalée (`maint-raw-element`).
 Ils sont reconnus à leur nom ; le dossier `ui` ou `components` qui les contient est exempté. Une
