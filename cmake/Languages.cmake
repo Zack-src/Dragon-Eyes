@@ -26,6 +26,9 @@ foreach(language IN LISTS dragon_eyes_languages)
   target_sources(dragon_eyes_grammars PRIVATE "${grammar}/parser.c")
   if(EXISTS "${grammar}/scanner.c")
     target_sources(dragon_eyes_grammars PRIVATE "${grammar}/scanner.c")
+    # Voir TreeSitter.cmake : en-têtes partagés hors du dossier (PHP).
+    set_source_files_properties("${grammar}/scanner.c" TARGET_DIRECTORY dragon_eyes_grammars
+                                PROPERTIES INCLUDE_DIRECTORIES "${grammar}")
   endif()
   install(FILES "${tree_sitter_${symbol}_SOURCE_DIR}/LICENSE" RENAME tree-sitter-${name}.txt
           DESTINATION share/licenses/dragon-eyes)

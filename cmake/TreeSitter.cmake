@@ -30,6 +30,12 @@ add_library(
   "${typescript}/typescript/src/scanner.c"
   "${typescript}/tsx/src/parser.c"
   "${typescript}/tsx/src/scanner.c")
+# Les scanners partagent un en-tête hors de leur dossier, qui inclut « tree_sitter/parser.h » :
+# MSVC le retrouve en remontant les inclusions, GCC et Clang seulement si on le leur dit.
+foreach(dialect typescript tsx)
+  set_source_files_properties("${typescript}/${dialect}/src/scanner.c"
+                              PROPERTIES INCLUDE_DIRECTORIES "${typescript}/${dialect}/src")
+endforeach()
 set_target_properties(dragon_eyes_grammars PROPERTIES C_STANDARD 11)
 target_include_directories(dragon_eyes_grammars SYSTEM PUBLIC "${tree_sitter_SOURCE_DIR}/lib/include")
 target_include_directories(dragon_eyes_grammars PRIVATE "${tree_sitter_SOURCE_DIR}/lib/src")
