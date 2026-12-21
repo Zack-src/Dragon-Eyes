@@ -65,6 +65,7 @@ void addPracticeRules(RuleSet& rules);  ///< Cryptographie, TLS, résultats igno
 void addSecretRule(RuleSet& rules);
 void addSchemaRules(RuleSet& rules);  ///< Requêtes face aux unicités du schéma.
 void addAccountRules(RuleSet& rules);  ///< Jetons, codes et champs sensibles, d'après les requêtes.
+void addQueryRules(RuleSet& rules);    ///< Exécution des requêtes : filtres, boucles, transactions.
 void addProfileRules(RuleSet& rules);  ///< Constats de `profile` et `sanitize`.
 
 }  // namespace dragon_eyes

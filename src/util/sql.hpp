@@ -15,4 +15,7 @@ struct SqlWord {
 /// Mots et signes, commentaires écartés.
 std::vector<SqlWord> splitSql(std::string_view text);
 
+/// Réunit « [ nom ] » (SQL Server) en un seul mot.
+void joinBrackets(std::vector<SqlWord>& words);
+
 }  // namespace dragon_eyes

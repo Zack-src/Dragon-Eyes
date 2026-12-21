@@ -329,6 +329,7 @@ RuleSet builtinRules() {
     addSecretRule(rules);
     addSchemaRules(rules);
     addAccountRules(rules);
+    addQueryRules(rules);
     addProfileRules(rules);
     return rules;
 }

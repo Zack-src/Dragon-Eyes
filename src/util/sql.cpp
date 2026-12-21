@@ -60,4 +60,17 @@ std::vector<SqlWord> splitSql(std::string_view text) {
     return words;
 }
 
+void joinBrackets(std::vector<SqlWord>& words) {
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        const bool bracketed = i + 2 < words.size() && words[i].text == "[" && words[i + 2].text == "]";
+        // Déplacer un mot sur lui-même le viderait.
+        if (bracketed) i += 1;
+        if (kept != i) words[kept] = std::move(words[i]);
+        ++kept;
+        if (bracketed) i += 1;
+    }
+    words.resize(kept);
+}
+
 }  // namespace dragon_eyes
