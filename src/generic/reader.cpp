@@ -37,12 +37,29 @@ public:
     Imports(const Language& language, std::string_view source, web::Module& module)
         : language_(language), source_(source), module_(module) {}
 
+    /// `import a.b.C;` : le nom connu ici est le dernier.
+    void qualifiedName(TSNode node) {
+        for (const TSNode child : childrenOf(node)) {
+            // « import a.b.* » ne dit pas ce qui sert.
+            if (typeOf(child) == "asterisk") return;
+        }
+        for (const TSNode child : childrenOf(node)) {
+            if (typeOf(child) != language_.importedName) continue;
+            const std::string module = text(child);
+            const std::string local = module.substr(module.rfind('.') + 1);
+            module_.imports[local] = {module, "*"};
+            add(node, module, {local});
+        }
+    }
+
     /// Vrai si le nœud était un import, alors entièrement traité.
     bool take(TSNode node) {
         const auto form = std::ranges::find(language_.imports, typeOf(node), &ImportForm::node);
         if (form == language_.imports.end()) return false;
         const TSNode from = form->module.empty() ? TSNode{} : field(node, form->module);
-        if (form->module.empty()) {
+        if (language_.resolve == "suffix") {
+            qualifiedName(node);
+        } else if (form->module.empty()) {
             for (const TSNode child : childrenOf(node)) wholeModule(child);
         } else if (!ts_node_is_null(from)) {
             someNames(node, from);
@@ -118,10 +135,87 @@ private:
     web::Module& module_;
 };
 
+/// Ce que la déclaration d'une fonction dit de ceux qui peuvent l'appeler.
+class Visibility {
+public:
+    Visibility(const Language& language, std::string_view source)
+        : language_(language), source_(source) {}
+
+    /// Texte des modificateurs d'une déclaration : « private », « partial »...
+    std::string modifiers(TSNode node) const {
+        std::string words;
+        for (const TSNode child : childrenOf(node)) {
+            if (typeOf(child).find("modifier") != std::string_view::npos) {
+                words += text(child) + " ";
+            }
+        }
+        return words;
+    }
+
+    /// Vrai si la déclaration seule prouve qu'aucun autre fichier n'appelle la fonction.
+    bool isPrivate(TSNode node, const std::string& name) const {
+        const Privacy& rule = language_.privacy;
+        if (rule.kind == "prefix") {
+            return name.starts_with(rule.prefix) && !name.starts_with(rule.prefix + rule.prefix);
+        }
+        if (rule.kind == "lowercase") {
+            return std::islower(static_cast<unsigned char>(name.front())) != 0;
+        }
+        if (rule.kind == "unexported") {
+            return std::ranges::none_of(childrenOf(node), [&](TSNode child) {
+                return typeOf(child) == rule.word;
+            });
+        }
+        if (rule.kind != "modifier") return false;
+        if (!rule.unless.empty()) {
+            for (TSNode up = ts_node_parent(node); !ts_node_is_null(up); up = ts_node_parent(up)) {
+                const bool cancels = language_.classes.contains(typeOf(up)) &&
+                                     modifiers(up).find(rule.unless) != std::string::npos;
+                if (cancels) return false;
+            }
+        }
+        return modifiers(node).find(rule.word) != std::string::npos;
+    }
+
+    /// Une annotation inscrit souvent la fonction ailleurs : route, test, rappel.
+    bool isAnnotated(TSNode node) const {
+        const auto annotation = [&](TSNode child) {
+            return language_.annotations.contains(typeOf(child));
+        };
+        // Un commentaire peut s'intercaler entre l'annotation et la fonction.
+        for (TSNode before = ts_node_prev_named_sibling(node); !ts_node_is_null(before);
+             before = ts_node_prev_named_sibling(before)) {
+            if (annotation(before)) return true;
+            if (!language_.comments.contains(typeOf(before))) break;
+        }
+        for (const TSNode child : childrenOf(node)) {
+            if (annotation(child)) return true;
+            for (const TSNode inner : childrenOf(child)) {
+                if (annotation(inner)) return true;
+            }
+        }
+        return false;
+    }
+
+    /// En Rust, « _nom » annonce une fonction volontairement inutilisée.
+    bool isWaived(const std::string& name) const {
+        return !language_.ignoredPrefix.empty() && name.starts_with(language_.ignoredPrefix);
+    }
+
+private:
+    std::string text(TSNode node) const { return std::string(textOf(node, source_)); }
+
+    const Language& language_;
+    std::string_view source_;
+};
+
 class Reader {
 public:
     Reader(const Language& language, const std::string& path, std::string_view source)
-        : language_(language), source_(source), imports_(language, source, module_) {
+        : language_(language),
+          source_(source),
+          imports_(language, source, module_),
+          visibility_(language, source) {
         module_.file.path = path;
     }
 
@@ -167,28 +261,37 @@ private:
         if (!ts_node_is_named(node)) return;
         const std::string_view type = typeOf(node);
         if (language_.comments.contains(type) || imports_.take(node)) return;
-        if (language_.functions.contains(type)) return function(node, unit, depth);
+        if (language_.functions.contains(type) || language_.methods.contains(type)) {
+            return function(node, unit, depth);
+        }
         if (language_.classes.contains(type)) return classDefinition(node, unit, depth);
         if (language_.decorated.contains(type)) return decorated(node, unit, depth);
-        if (type == "identifier") return reference(node, unit);
-        if (language_.strings.contains(type)) mentions(node);
+        if (language_.identifiers.contains(type)) return reference(node, unit);
+        if (language_.strings.contains(type)) mentions(node, unit);
         record(node, type, unit);
         if (!control(node, type, unit, depth)) visitChildren(node, unit, depth);
     }
 
-    /// « __all__ » et les annotations écrites en texte nomment des imports.
-    void mentions(TSNode node) {
+    /// « __all__ » et les annotations écrites en texte nomment des imports ; en PHP,
+    /// « [$this, 'nom'] » appelle une méthode.
+    void mentions(TSNode node, const Unit& unit) {
         const std::string_view value = textOf(node, source_);
         std::string word;
+        const auto flush = [&] {
+            if (word.empty()) return;
+            used_.insert(word);
+            if (language_.stringReferences) addReference(unit, node, {}, word, false);
+            word.clear();
+        };
         for (const char c : value) {
             const auto byte = static_cast<unsigned char>(c);
             if (std::isalnum(byte) != 0 || c == '_') {
                 word += c;
-            } else if (!word.empty()) {
-                used_.insert(std::exchange(word, {}));
+            } else {
+                flush();
             }
         }
-        if (!word.empty()) used_.insert(word);
+        flush();
     }
 
     void decorated(TSNode node, Unit& unit, unsigned depth) {
@@ -200,8 +303,12 @@ private:
 
     /// Ce qu'un nœud apporte par lui-même.
     void record(TSNode node, std::string_view type, const Unit& unit) {
-        if (type == language_.callNode) call(node, unit);
-        if (type == language_.memberNode) member(node, unit);
+        CallSite site;
+        if (asCall(node, language_, source_, site)) {
+            addReference(unit, node, site.object, site.name, true);
+        }
+        const auto form = std::ranges::find(language_.members, type, &MemberForm::node);
+        if (form != language_.members.end()) member(node, *form, unit);
         for (Finding& finding : inspect(node, language_, source_)) {
             Fact fact{finding.kind, at(node), std::move(finding.detail), unit.loopDepth};
             if (unit.index == kNone) {
@@ -223,33 +330,22 @@ private:
         addReference(unit, node, {}, text(node), false);
     }
 
-    void call(TSNode node, const Unit& unit) {
-        const TSNode callee = field(node, language_.callee);
-        if (typeOf(callee) == "identifier") {
-            addReference(unit, node, {}, text(callee), true);
-        } else if (typeOf(callee) == language_.memberNode) {
-            const TSNode object = field(callee, language_.memberObject);
-            if (typeOf(object) == "identifier") {
-                addReference(unit, node, text(object), text(field(callee, language_.memberName)),
-                             true);
-            }
-        }
+    bool isCalled(TSNode node) const {
+        const TSNode parent = ts_node_parent(node);
+        const auto form = std::ranges::find(language_.calls, typeOf(parent), &CallForm::node);
+        return form != language_.calls.end() && !form->callee.empty() &&
+               ts_node_eq(field(parent, form->callee), node);
     }
 
     bool isSelf(TSNode node) const { return language_.self.contains(textOf(node, source_)); }
 
     /// `self.x` : un champ de la classe, sauf s'il est appelé.
-    void member(TSNode node, const Unit& unit) {
-        module_.attributes.insert(text(field(node, language_.memberName)));
+    void member(TSNode node, const MemberForm& form, const Unit& unit) {
+        module_.attributes.insert(text(field(node, form.name)));
         if (unit.index == kNone || unit.owner == kNone) return;
-        if (!isSelf(field(node, language_.memberObject))) return;
-        const TSNode parent = ts_node_parent(node);
-        if (typeOf(parent) == language_.callNode &&
-            ts_node_eq(field(parent, language_.callee), node)) {
-            return;
-        }
+        if (!isSelf(field(node, form.object)) || isCalled(node)) return;
         ClassInfo& owner = module_.classes[unit.owner];
-        const std::string name = text(field(node, language_.memberName));
+        const std::string name = text(field(node, form.name));
         const std::string id = owner.id + "." + name;
         if (std::ranges::find(owner.fields, name, &Field::name) == owner.fields.end()) {
             Field entry;
@@ -260,6 +356,17 @@ private:
         }
         module_.functions[unit.index].fieldsUsed.push_back(id);
         module_.functions[unit.index].fieldsRead.push_back(id);
+    }
+
+    void addParameter(TSNode node, FunctionInfo& info) const {
+        const std::size_t before = info.parameters.size();
+        if (language_.groupedParameters.contains(typeOf(node))) {
+            for (const TSNode child : childrenOf(node)) {
+                if (typeOf(child) == "identifier") info.parameters.push_back({text(child), {}});
+            }
+        }
+        // Un paramètre sans nom (« func f(int) ») compte aussi.
+        if (info.parameters.size() == before) info.parameters.push_back({text(node), {}});
     }
 
     FunctionInfo describe(TSNode node, const std::string& name) const {
@@ -278,7 +385,7 @@ private:
                 language_.comments.contains(typeOf(child))) {
                 continue;
             }
-            info.parameters.push_back({text(child), {}});
+            addParameter(child, info);
         }
         info.signature = name + "(";
         for (std::size_t i = 0; i < info.parameters.size(); ++i) {
@@ -288,25 +395,24 @@ private:
         return info;
     }
 
-    /// Seul un nom marqué privé prouve qu'aucun autre code n'est censé appeler la fonction.
-    bool isPrivate(const std::string& name) const {
-        const std::string& prefix = language_.privatePrefix;
-        return !prefix.empty() && name.starts_with(prefix) && !name.starts_with(prefix + prefix);
-    }
-
     void function(TSNode node, Unit& outer, unsigned depth) {
         const std::string name = text(field(node, "name"));
         if (name.empty()) return visitChildren(node, outer, depth);
         FunctionInfo info = describe(node, name);
-        const bool method = outer.directMember && outer.owner != kNone;
-        if (method) {
+        const bool member = outer.directMember && outer.owner != kNone;
+        const bool method = member || language_.methods.contains(typeOf(node));
+        if (member) {
             ClassInfo& owner = module_.classes[outer.owner];
             info.classId = owner.id;
             info.qualifiedName = owner.name + "." + name;
             owner.methodIds.push_back(info.id);
         }
-        // Un décorateur inscrit souvent la fonction ailleurs : route, commande, rappel.
-        info.isReachableFromOutside = method || outer.decorated || !isPrivate(name);
+        // Une méthode au nom public peut être appelée sur n'importe quel objet ; seule une
+        // déclaration « private » le dément.
+        const bool hidden = visibility_.isPrivate(node, name) &&
+                            (!method || language_.privacy.kind == "modifier");
+        info.isReachableFromOutside = !hidden || outer.decorated || visibility_.isAnnotated(node) ||
+                                      language_.entryNames.contains(name) || visibility_.isWaived(name);
         info.isStatic = !info.isReachableFromOutside;
 
         Unit inner;
@@ -321,14 +427,19 @@ private:
 
     void classDefinition(TSNode node, const Unit& outer, unsigned depth) {
         ClassInfo info;
-        info.name = info.qualifiedName = text(field(node, "name"));
+        for (const auto& named : language_.classNames) {
+            if (info.name.empty()) info.name = text(field(node, named));
+        }
+        info.qualifiedName = info.name;
         info.kind = "class";
         info.id = idOf(info.name, node);
         info.location = at(node);
         info.endLine = web::endLineOf(node);
         const std::size_t index = module_.classes.size();
         for (const TSNode base : childrenOf(field(node, language_.bases))) {
-            if (typeOf(base) == "identifier") module_.bases.emplace_back(index, text(base));
+            if (language_.identifiers.contains(typeOf(base))) {
+                module_.bases.emplace_back(index, text(base));
+            }
         }
         module_.classes.push_back(std::move(info));
         Unit body = outer;
@@ -343,13 +454,15 @@ private:
     bool control(TSNode node, std::string_view type, Unit& unit, unsigned depth) {
         if (unit.index == kNone) return false;
         Metrics& metrics = module_.functions[unit.index].metrics;
-        countFlat(type, metrics);
+        countFlat(node, type, metrics);
         const bool loop = language_.loops.contains(type);
         const bool ternary = language_.ternaries.contains(type);
         if (!loop && !ternary && !language_.branches.contains(type)) return false;
-        if (type.find("match") == std::string_view::npos) ++metrics.cyclomatic;
-        metrics.cognitive += 1 + unit.nesting;
-        if (ternary) return false;
+        // « else if » : la suite d'une même chaîne, sans imbrication de plus.
+        const bool chained = isElseIf(node, type);
+        if (!language_.switches.contains(type)) ++metrics.cyclomatic;
+        metrics.cognitive += chained ? 1 : 1 + unit.nesting;
+        if (ternary || chained) return false;
         metrics.maxNesting = std::max(metrics.maxNesting, ++unit.nesting);
         largestBlock(node, metrics);
         unit.loopDepth += loop ? 1 : 0;
@@ -360,9 +473,9 @@ private:
     }
 
     /// Ce qui compte sans creuser l'imbrication.
-    void countFlat(std::string_view type, Metrics& metrics) const {
+    void countFlat(TSNode node, std::string_view type, Metrics& metrics) const {
         if (language_.cases.contains(type)) ++metrics.cyclomatic;
-        if (language_.logical.contains(type)) {
+        if (isLogical(node, type)) {
             ++metrics.cyclomatic;
             ++metrics.cognitive;
         }
@@ -371,6 +484,18 @@ private:
             ++metrics.cognitive;
         }
         if (language_.elses.contains(type)) ++metrics.cognitive;
+    }
+
+    bool isElseIf(TSNode node, std::string_view type) const {
+        const TSNode parent = ts_node_parent(node);
+        if (language_.elses.contains(typeOf(parent))) return language_.branches.contains(type);
+        return typeOf(parent) == type && ts_node_eq(field(parent, "alternative"), node);
+    }
+
+    bool isLogical(TSNode node, std::string_view type) const {
+        if (!language_.logical.contains(type)) return false;
+        return language_.logicalOperators.empty() ||
+               language_.logicalOperators.contains(textOf(field(node, "operator"), source_));
     }
 
     static void largestBlock(TSNode node, Metrics& metrics) {
@@ -404,6 +529,7 @@ private:
     std::string_view source_;
     web::Module module_;
     Imports imports_;
+    Visibility visibility_;
     std::set<std::string> used_;
 };
 

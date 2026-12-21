@@ -13,18 +13,22 @@ namespace dragon_eyes {
 namespace {
 
 TokenKind kindOf(std::string_view type, std::string_view text) {
-    if (type == "string" || type == "template_string" || type == "regex" || type == "jsx_text") {
-        return TokenKind::String;
+    if (type == "number" || type == "integer" || type == "float" ||
+        type.find("int_literal") != std::string_view::npos ||
+        type.find("integer_literal") != std::string_view::npos ||
+        type.find("float_literal") != std::string_view::npos) {
+        return TokenKind::Number;
     }
-    if (type == "number" || type == "integer" || type == "float") return TokenKind::Number;
-    if (type.ends_with("identifier")) return TokenKind::Identifier;
+    // « name » : les identifiants de PHP.
+    if (type.ends_with("identifier") || type == "name") return TokenKind::Identifier;
     const bool word = !text.empty() && std::isalpha(static_cast<unsigned char>(text[0])) != 0;
     return word ? TokenKind::Keyword : TokenKind::Punctuation;
 }
 
 class WebLexer {
 public:
-    explicit WebLexer(std::string_view source) : source_(source) {}
+    WebLexer(std::string_view source, const generic::Language* language)
+        : source_(source), language_(language) {}
 
     LexedFile run(TSNode root) {
         TSTreeCursor cursor = ts_tree_cursor_new(root);
@@ -45,22 +49,34 @@ public:
     }
 
 private:
+    bool isComment(std::string_view type) const {
+        return language_ ? language_->comments.contains(type) : type == "comment";
+    }
+
+    bool isString(std::string_view type) const {
+        if (language_) return language_->strings.contains(type);
+        return type == "string" || type == "template_string" || type == "regex" ||
+               type == "jsx_text";
+    }
+
     /// Vrai si le nœud est pris en entier : ses enfants sont alors ignorés.
     bool take(TSNode node) {
         const std::string_view type = web::typeOf(node);
-        const bool whole = type == "comment" || type == "string" || type == "template_string" ||
-                           type == "regex";
+        const bool comment = isComment(type);
+        const bool string = isString(type);
+        const bool whole = comment || string;
         if (!whole && ts_node_child_count(node) > 0) return false;
         const std::string_view text = web::textOf(node, source_);
         if (text.find_first_not_of(" \t\r\n") == std::string_view::npos) return true;
         const unsigned first = web::lineOf(node);
         const unsigned last = web::endLineOf(node);
-        if (type == "comment") {
+        if (comment) {
             for (unsigned line = first; line <= last; ++line) commentLines_.insert(line);
             result_.comments.push_back({text, first, last});
             return true;
         }
-        result_.tokens.push_back({text, ts_node_start_byte(node), first, kindOf(type, text)});
+        const TokenKind kind = string ? TokenKind::String : kindOf(type, text);
+        result_.tokens.push_back({text, ts_node_start_byte(node), first, kind});
         // Les accolades seules n'ont pas de contenu : « {/* commentaire */} » en JSX.
         if (text == "{" || text == "}") {
             braceLines_.insert(first);
@@ -82,6 +98,7 @@ private:
     }
 
     std::string_view source_;
+    const generic::Language* language_;
     std::set<unsigned> codeLines_;
     std::set<unsigned> braceLines_;
     std::set<unsigned> commentLines_;
@@ -96,7 +113,7 @@ LexedFile lexFile(std::string_view path, std::string_view source) {
     const web::Tree tree =
         language ? web::parseWith(language->grammar, source) : web::parse(path, source);
     if (!tree) return {};
-    return WebLexer(source).run(ts_tree_root_node(tree.get()));
+    return WebLexer(source, language).run(ts_tree_root_node(tree.get()));
 }
 
 }  // namespace dragon_eyes

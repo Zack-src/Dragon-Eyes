@@ -110,7 +110,8 @@ bool isNeutral(const Token& token) {
 }
 
 bool isAssignment(const Token& token) {
-    return token.text == "=" || token.text == "{";
+    // « := » en Go, « => » dans un tableau PHP.
+    return token.text == "=" || token.text == "{" || token.text == ":=" || token.text == "=>";
 }
 
 /// Variable qui reçoit le littéral, ou lui est comparée : `nom = "..."`, `nom[] = "..."`,

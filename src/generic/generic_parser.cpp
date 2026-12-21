@@ -48,6 +48,13 @@ std::string under(const std::string& folder, const std::string& path) {
 
 using Targets = std::vector<const FunctionInfo*>;
 
+/// Dossier des sous-modules d'un fichier : « a/mod.rs » ouvre « a/ », « a/b.rs » ouvre « a/b/ ».
+std::string moduleFolder(const std::string& path) {
+    const std::string stem = toUtf8(fromUtf8(path).stem());
+    if (stem == "mod" || stem == "lib" || stem == "main") return parentOf(path);
+    return under(parentOf(path), stem);
+}
+
 /// Relie les modules : imports, appels et héritage.
 class Linker {
 public:
@@ -59,6 +66,7 @@ public:
 
     void run() {
         for (auto& module : modules_) resolveIncludes(module);
+        collectPackages();
         for (const auto& module : modules_) markReexports(module);
         for (auto& module : modules_) link(module);
     }
@@ -98,8 +106,61 @@ private:
         return {};
     }
 
+    /// Dans les langages à paquets, les fichiers d'un dossier partagent leurs fonctions.
+    void collectPackages() {
+        for (const auto& module : modules_) {
+            const std::string& scope = languageFor(module.file.path).packageScope;
+            if (scope.empty()) continue;
+            const std::string folder = scope == "subtree" ? moduleFolder(module.file.path)
+                                                          : parentOf(module.file.path);
+            for (const auto& function : module.functions) {
+                if (!function.classId.empty()) continue;
+                packages_.emplace(folder + "/" + function.name, &function);
+            }
+        }
+    }
+
+    Targets samePackage(const std::string& path, const std::string& name) const {
+        Targets found;
+        const auto [from, to] = packages_.equal_range(parentOf(path) + "/" + name);
+        for (auto it = from; it != to; ++it) found.push_back(it->second);
+        return found;
+    }
+
+    /// Fonctions que les modules qui contiennent `path` lui laissent voir.
+    Targets inherited(const std::string& path, const std::string& name) const {
+        Targets found;
+        for (std::string folder = parentOf(path);; folder = parentOf(folder)) {
+            const auto [from, to] = packages_.equal_range(folder + "/" + name);
+            for (auto it = from; it != to; ++it) found.push_back(it->second);
+            if (!found.empty() || folder.empty()) return found;
+        }
+    }
+
+    static const Language& languageFor(const std::string& path) {
+        return *generic::languageOf(fromUtf8(path));
+    }
+
+    /// `paquet.Classe` : le fichier dont le chemin finit ainsi.
+    std::string bySuffix(const Language& language, std::string name) const {
+        std::ranges::replace(name, '.', '/');
+        for (const auto& extension : language.extensions) {
+            const std::string wanted = name + extension;
+            for (const auto& [path, index] : files_) {
+                if (path == wanted || path.ends_with("/" + wanted)) return path;
+            }
+        }
+        return {};
+    }
+
     void resolveIncludes(web::Module& module) const {
+        const Language& language = languageFor(module.file.path);
         for (auto& include : module.file.includes) {
+            if (language.resolve == "suffix") {
+                include.target = bySuffix(language, include.spelling);
+                include.system = include.target.empty();
+                continue;
+            }
             include.target = find(module.file.path, include.spelling);
             const bool relative = include.spelling.starts_with('.');
             include.system = include.target.empty() && !relative;  // Bibliothèque installée.
@@ -174,11 +235,27 @@ private:
         const Language& language = *generic::languageOf(fromUtf8(module.file.path));
         const bool onSelf = language.self.contains(reference.object);
         if (!reference.object.empty() && !onSelf) return found;
+        if (!onSelf && language.packageScope == "directory") {
+            return samePackage(module.file.path, reference.name);
+        }
+        found = sameFile(caller, reference.name, onSelf);
+        if (found.empty() && !onSelf && language.packageScope == "subtree") {
+            return inherited(module.file.path, reference.name);
+        }
+        return found;
+    }
+
+    /// Fonctions de ce fichier que désigne ce nom.
+    Targets sameFile(const FunctionInfo* caller, const std::string& name, bool onSelf) const {
+        Targets found;
         const std::string owner = onSelf && caller != nullptr ? caller->classId : std::string{};
         if (onSelf && owner.empty()) return found;
-        const auto [first, last] = local_.equal_range(reference.name);
+        const auto [first, last] = local_.equal_range(name);
         for (auto it = first; it != last; ++it) {
-            if (it->second->classId == owner) found.push_back(it->second);
+            // Une méthode se nomme sans préfixe depuis sa propre classe (Java, C#).
+            const bool sibling =
+                !onSelf && caller != nullptr && it->second->classId == caller->classId;
+            if (it->second->classId == owner || sibling) found.push_back(it->second);
         }
         return found;
     }
@@ -202,6 +279,7 @@ private:
     }
 
     std::vector<web::Module>& modules_;
+    std::unordered_multimap<std::string, const FunctionInfo*> packages_;
     std::unordered_map<std::string, std::size_t> files_;
     std::unordered_multimap<std::string, const FunctionInfo*> local_;
 };

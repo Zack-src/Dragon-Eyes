@@ -1,23 +1,13 @@
 #include "generic/language.hpp"
 
 #include <algorithm>
-#include <cstddef>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
 #include "util/files.hpp"
 
-extern "C" {
-const TSLanguage* tree_sitter_python(void);
-}
-
-namespace dragon_eyes {
-
-// Fiches embarquées dans l'exécutable par CMake.
-extern const unsigned char kPythonSheet[];
-extern const std::size_t kPythonSheetSize;
-
-namespace generic {
+namespace dragon_eyes::generic {
 
 namespace {
 
@@ -39,48 +29,68 @@ std::string text(const json& sheet, const char* key) {
     return sheet.value(key, std::string{});
 }
 
-void readStructure(const json& sheet, Language& language) {
-    language.functions = types(sheet, "functions");
-    language.anonymous = types(sheet, "anonymous");
-    language.classes = types(sheet, "classes");
-    language.decorated = types(sheet, "decorated");
-    language.bases = text(sheet, "bases");
-    language.self = types(sheet, "self");
-    const json member = sheet.value("member", json::object());
-    language.memberNode = text(member, "node");
-    language.memberObject = text(member, "object");
-    language.memberName = text(member, "name");
+/// Les listes de types de nœuds, chacune sous le nom de son champ.
+void readTypes(const json& sheet, Language& language) {
+    static const std::pair<const char*, Types Language::*> fields[] = {
+        {"functions", &Language::functions},
+        {"methods", &Language::methods},
+        {"anonymous", &Language::anonymous},
+        {"classes", &Language::classes},
+        {"decorated", &Language::decorated},
+        {"annotations", &Language::annotations},
+        {"identifiers", &Language::identifiers},
+        {"variables", &Language::variables},
+        {"self", &Language::self},
+        {"groupedParameters", &Language::groupedParameters},
+        {"branches", &Language::branches},
+        {"loops", &Language::loops},
+        {"flatBranches", &Language::flatBranches},
+        {"ternaries", &Language::ternaries},
+        {"elses", &Language::elses},
+        {"cases", &Language::cases},
+        {"switches", &Language::switches},
+        {"logical", &Language::logical},
+        {"logicalOperators", &Language::logicalOperators},
+        {"noop", &Language::noop},
+        {"comments", &Language::comments},
+        {"strings", &Language::strings}};
+    for (const auto& [key, field] : fields) language.*field = types(sheet, key);
 }
 
-void readFlow(const json& sheet, Language& language) {
-    language.branches = types(sheet, "branches");
-    language.loops = types(sheet, "loops");
-    language.flatBranches = types(sheet, "flatBranches");
-    language.ternaries = types(sheet, "ternaries");
-    language.elses = types(sheet, "elses");
-    language.cases = types(sheet, "cases");
-    language.logical = types(sheet, "logical");
-    language.noop = types(sheet, "noop");
-    language.comments = types(sheet, "comments");
-    language.strings = types(sheet, "strings");
+void readStructure(const json& sheet, Language& language) {
+    language.classNames = sheet.value("classNames", std::vector<std::string>{"name"});
+    language.bases = text(sheet, "bases");
     language.catchClause = text(sheet, "catch");
+    for (const auto& form : sheet.value("members", json::array())) {
+        language.members.push_back({text(form, "node"), text(form, "object"), text(form, "name")});
+    }
 }
 
 void readLinks(const json& sheet, Language& language) {
-    const json calls = sheet.value("calls", json::object());
-    language.callNode = text(calls, "node");
-    language.callee = text(calls, "callee");
-    language.arguments = text(calls, "arguments");
+    for (const auto& form : sheet.value("calls", json::array())) {
+        language.calls.push_back({text(form, "node"), text(form, "callee"), text(form, "object"),
+                                  text(form, "name"), text(form, "arguments")});
+    }
     for (const auto& form : sheet.value("imports", json::array())) {
         language.imports.push_back({text(form, "node"), text(form, "module")});
     }
+    language.resolve = text(sheet, "resolve");
     language.importedName = text(sheet, "importedName");
     language.aliasedName = text(sheet, "aliasedName");
     language.packageFile = text(sheet, "packageFile");
     language.sourceFolders = list(sheet, "sourceFolders");
-    language.privatePrefix = text(sheet, "privatePrefix");
     language.keepImport = text(sheet, "keepImport");
     language.guards = types(sheet, "guards");
+}
+
+void readVisibility(const json& sheet, Language& language) {
+    const json privacy = sheet.value("privacy", json::object());
+    language.privacy = {text(privacy, "kind"), text(privacy, "prefix"), text(privacy, "word"),
+                        text(privacy, "unless")};
+    language.packageScope = text(sheet, "packageScope");
+    language.entryNames = types(sheet, "entryNames");
+    language.ignoredPrefix = text(sheet, "ignoredPrefix");
+    language.stringReferences = sheet.value("stringReferences", false);
 }
 
 void readSecurity(const json& sheet, Language& language) {
@@ -88,23 +98,24 @@ void readSecurity(const json& sheet, Language& language) {
     language.dynamicCode = types(security, "dynamicCode");
     language.shell = types(security, "shell");
     language.query = types(security, "query");
+    language.interpolation = types(security, "interpolation");
+    language.formats = types(security, "formats");
     language.shellPrefix = text(security, "shellPrefix");
     language.shellArgument = text(security, "shellArgument");
-    language.interpolation = text(security, "interpolation");
     language.concatenation = text(security, "concatenation");
-    language.format = text(security, "format");
 }
 
-Language load(const unsigned char* data, std::size_t size, const TSLanguage* grammar) {
-    const json sheet = json::parse(data, data + size);
+Language load(const Sheet& embedded) {
+    const json sheet = json::parse(embedded.data, embedded.data + *embedded.size);
     Language language;
-    language.grammar = grammar;
+    language.grammar = embedded.grammar();
     language.name = text(sheet, "name");
     language.extensions = list(sheet, "extensions");
     language.exclude = list(sheet, "exclude");
+    readTypes(sheet, language);
     readStructure(sheet, language);
-    readFlow(sheet, language);
     readLinks(sheet, language);
+    readVisibility(sheet, language);
     readSecurity(sheet, language);
     return language;
 }
@@ -112,9 +123,11 @@ Language load(const unsigned char* data, std::size_t size, const TSLanguage* gra
 }  // namespace
 
 const std::vector<Language>& languages() {
-    // Un langage de plus : sa grammaire dans cmake/TreeSitter.cmake, sa fiche, et une ligne ici.
-    static const std::vector<Language> all{
-        load(kPythonSheet, kPythonSheetSize, tree_sitter_python())};
+    static const std::vector<Language> all = [] {
+        std::vector<Language> loaded;
+        for (const Sheet& sheet : embeddedSheets()) loaded.push_back(load(sheet));
+        return loaded;
+    }();
     return all;
 }
 
@@ -128,5 +141,4 @@ const Language* languageOf(const std::filesystem::path& file) {
     return nullptr;
 }
 
-}  // namespace generic
-}  // namespace dragon_eyes
+}  // namespace dragon_eyes::generic
