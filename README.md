@@ -66,6 +66,14 @@ valeurs : ce qui n'est ni fixe ni assaini est signalé, à vérifier. Une consta
 `MAJUSCULES` est tenue pour fixe. `bug-missing-await` n'est qu'un conseil : une fonction qui confie ses erreurs à
 une autre, hors de portée de l'analyse, est signalée à tort.
 
+**Saisies suivies d'une fonction à l'autre** : ce qui vient de `req.body`, `req.query`,
+`location`... est suivi à travers les appels et les imports jusqu'à une requête SQL
+(`security-sql-injection`), un chemin de fichier (`security-path-traversal`), `eval`,
+`innerHTML` ou une commande (`security-unvalidated-flow`), et les secrets jusqu'aux journaux.
+Une injection ainsi établie remplace le simple `security-sql-concat`. Une valeur passée par
+`this`, un appel sur un objet inconnu ou une variable de module n'est pas suivie : l'absence
+d'injection signalée ne prouve rien.
+
 React : hooks sous condition ou après un retour (`bug-hook-order`), dépendances manquantes
 (`bug-effect-deps`, le commentaire ESLint `react-hooks/exhaustive-deps` est respecté), effet
 `async`, liste sans `key` ou indexée par position, et composant défini dans un composant.
