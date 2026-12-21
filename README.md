@@ -346,6 +346,27 @@ auto value = (int)ratio;  // dragon-eyes-ignore: style-c-cast
 dragon-eyes scan . --format=sarif -o dragon-eyes.sarif --fail-on=error
 ```
 
+### Seulement ce qui a changé
+
+```console
+dragon-eyes scan . --diff                                # avant de commiter
+dragon-eyes scan . --diff=origin/main --fail-on=warning  # demande de fusion
+```
+
+`--diff [référence]` compare les fichiers de travail à une référence Git (`HEAD` par défaut),
+fichiers non suivis et non ignorés compris. Tout le projet est analysé, puis seuls sont montrés,
+et comptés par `--fail-on`, les problèmes d'un fichier modifié : ceux des lignes et des fonctions
+touchées, ceux situés hors de toute fonction, et ceux dont le message renvoie à un tel endroit
+(doublon, flux). Le score reste celui du projet entier.
+
+- Un problème provoqué dans un fichier ou une fonction intacts (dernier appel supprimé, par
+  exemple) n'est pas montré : garder un `scan` complet sur la branche principale.
+- Un fichier renommé compte comme nouveau. Les changements d'un sous-module ne sont pas lus.
+- La référence doit être présente : en CI, ne pas se limiter à un clone d'un seul commit. Pour
+  ce qu'une branche apporte depuis qu'elle a divergé, donner `$(git merge-base origin/main HEAD)`.
+- `git` est lancé dans le dépôt, qui doit être de confiance : ses filtres configurés s'appliquent,
+  comme avec `git diff`.
+
 ## Plugins
 
 Un plugin est une bibliothèque partagée qui ajoute des règles ou des formats d'export. Voir
