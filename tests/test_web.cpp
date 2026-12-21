@@ -71,6 +71,12 @@ TEST("web : valeurs assainies ou liées, aucune injection établie") {
              static_cast<std::ptrdiff_t>(project.issues.size()));
 }
 
+TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
+    const Project project = scanWeb("broken");
+    CHECK_EQ(project.files.size(), std::size_t{1});
+    CHECK_EQ(project.incompleteUnits, std::size_t{1});
+}
+
 TEST("web : routes Express") {
     const Project open = scanWeb("defects");
     CHECK_EQ(occurrences(open, "security-route-auth"), 1);
