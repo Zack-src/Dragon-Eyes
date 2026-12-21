@@ -108,8 +108,70 @@ bool executes(bool method, std::string_view object, std::string_view name) {
     return runner && (!method || object == "child_process");
 }
 
+/// Un motif ancré qui ne laisse passer aucun texte libre.
+bool isStrict(std::string_view pattern) {
+    if (!pattern.starts_with('^') || !pattern.ends_with('$')) return false;
+    for (const char* loose : {".*", ".+", "[^", "\\S", "\\D", "\\W", "|"}) {
+        if (pattern.find(loose) != std::string_view::npos) return false;
+    }
+    return true;
+}
+
+bool isConstantName(std::string_view name) {
+    return name.size() > 1 && std::ranges::all_of(name, [](char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+    });
+}
+
 bool isName(std::string_view type) {
     return type == "identifier" || type == "shorthand_property_identifier";
+}
+
+/// Ce que reçoit un rappel passé à la méthode : l'erreur d'un « catch » n'est pas la valeur
+/// attendue.
+ValueOrigins handedTo(std::string_view method, const ValueOrigins& receiver) {
+    return method == "catch" || method == "finally" ? ValueOrigins{} : receiver;
+}
+
+/// Nom que valide « motif.test(x) » ou « LISTE.includes(x) », refusé sinon ; vide autrement.
+std::string checkedName(TSNode call, std::string_view source) {
+    if (typeOf(call) != "call_expression") return {};
+    const TSNode callee = field(call, "function");
+    const TSNode object = field(callee, "object");
+    const std::string_view method = textOf(field(callee, "property"), source);
+    const std::vector<TSNode> arguments = argumentsOf(call);
+    if (arguments.size() != 1 || typeOf(arguments.front()) != "identifier") return {};
+    const bool shape = method == "test" && typeOf(object) == "regex" &&
+                       isStrict(textOf(field(object, "pattern"), source));
+    const bool listed = method == "includes" && isConstantName(textOf(object, source));
+    return shape || listed ? std::string(textOf(arguments.front(), source)) : std::string{};
+}
+
+/// « if (!/^M\d{2}$/.test(mois)) return; » : la suite ne voit qu'une valeur de cette forme.
+std::vector<std::string> validatedBy(TSNode statement, std::string_view source) {
+    TSNode exit = field(statement, "consequence");
+    if (typeOf(exit) == "statement_block") {
+        const std::vector<TSNode> body = childrenOf(exit);
+        exit = body.size() < 2 ? TSNode{} : body[body.size() - 2];
+    }
+    const std::string_view how = typeOf(exit);
+    if (how != "return_statement" && how != "throw_statement" && how != "continue_statement") {
+        return {};
+    }
+    std::vector<std::string> names;
+    std::vector<TSNode> pending{namedChild(field(statement, "condition"), 0)};
+    while (!pending.empty()) {
+        const TSNode test = pending.back();
+        pending.pop_back();
+        const std::string_view op = textOf(field(test, "operator"), source);
+        if (op == "||") {
+            pending.push_back(field(test, "left"));
+            pending.push_back(field(test, "right"));
+        } else if (op == "!") {
+            names.push_back(checkedName(field(test, "argument"), source));
+        }
+    }
+    return names;
 }
 
 class Analyzer {
@@ -208,6 +270,8 @@ private:
             return;
         }
         for (const TSNode child : childrenOf(node)) walk(child, depth + 1, callback);
+        if (type != "if_statement") return;
+        for (const std::string& name : validatedBy(node, source_)) variables_[name].clear();
     }
 
     void declare(TSNode node, unsigned depth) {
@@ -361,10 +425,13 @@ private:
         const std::string_view owner = typeOf(object);
         if (owner == "identifier" || owner == "this") pending.object = text(object);
         for (const TSNode child : argumentsOf(node)) {
-            pending.arguments.push_back(argument(child, receiver, depth));
+            pending.arguments.push_back(argument(child, handedTo(name, receiver), depth));
         }
         pending.otherwise = receiver;
-        for (const FlowArgument& each : pending.arguments) merge(pending.otherwise, each.all);
+        // « table.get(clé) » rend ce que la table contient, pas la clé.
+        if (!(method && name == "get" && pending.arguments.size() == 1)) {
+            for (const FlowArgument& each : pending.arguments) merge(pending.otherwise, each.all);
+        }
 
         ValueOrigins known;
         if (hasKnownEffect(node, object, pending, known)) return known;

@@ -221,6 +221,9 @@ std::string cleartextHost(std::string_view literal) {
     const std::string_view rest = literal.substr(at + kScheme.size());
     const std::string host = lowercase(std::string(rest.substr(0, rest.find_first_of("/:?\"'`"))));
     if (host.find('.') == std::string::npos) return {};  // localhost, nom calculé...
+    // Une liste d'origines qui admet aussi la version chiffrée, comme dans une règle CSP.
+    const std::string_view address = rest.substr(0, rest.find_first_of(" \"'`"));
+    if (literal.find("https://" + std::string(address)) != std::string_view::npos) return {};
     // Adresses locales, exemples, et identifiants XML qui ne sont jamais téléchargés.
     const bool harmless =
         std::ranges::any_of(std::array{"127.", "0.0.0.0", "10.", "192.168.", "schemas.", "ns."},

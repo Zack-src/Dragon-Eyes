@@ -71,6 +71,15 @@ TEST("web : valeurs assainies ou liées, aucune injection établie") {
              static_cast<std::ptrdiff_t>(project.issues.size()));
 }
 
+TEST("web : gardes, enveloppes et masquages compris") {
+    const Project project = scanWeb("guarded");
+    test::printIssues(project);
+    // Seul reste le conseil sur la requête assemblée.
+    CHECK_EQ(occurrences(project, "security-sql-concat"), 1);
+    CHECK_EQ(project.issues.size(), std::size_t{1});
+    CHECK_EQ(project.files.size(), std::size_t{4});  // Sans le code minifié.
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});

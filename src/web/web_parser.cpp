@@ -35,11 +35,21 @@ std::vector<std::string> webExclusions(const Config& config) {
     return patterns;
 }
 
+/// Un fichier produit par un outil sans le dire dans son nom : des lignes démesurées.
+bool isMinified(const fs::path& file) {
+    constexpr std::size_t kSmall = 20 * 1024;
+    constexpr std::size_t kLongLine = 500;
+    const std::string text = readFile(file).value_or("");
+    if (text.size() < kSmall) return false;
+    const auto lines = static_cast<std::size_t>(std::ranges::count(text, '\n')) + 1;
+    return text.size() / lines > kLongLine;
+}
+
 bool isAnalyzable(const fs::path& file) {
     const std::string name = lowercase(toUtf8(file.filename()));
     std::error_code error;
     if (!isWebFile(file) || name.ends_with(".d.ts") || name.ends_with(".min.js")) return false;
-    return fs::file_size(file, error) <= kMaxFileSize && !error;
+    return fs::file_size(file, error) <= kMaxFileSize && !error && !isMinified(file);
 }
 
 // --- Résolution des modules ------------------------------------------------------------
@@ -433,15 +443,24 @@ private:
             const bool namespaced = binding->second.imported == "*";
             // « f() » pour un nom importé, « m.f() » pour un module importé en entier.
             if (from == nullptr || namespaced == reference.object.empty()) return {};
-            return exported(*from, namespaced ? reference.name : binding->second.imported);
+            Targets imported =
+                exported(*from, namespaced ? reference.name : binding->second.imported);
+            // Une fonction locale de même nom ne peut être que déclarée dans un bloc, où elle
+            // masque l'import : les deux sont alors tenues pour utilisées.
+            if (reference.object.empty()) addLocal(reference.name, imported);
+            return imported;
         }
         Targets found;
         if (!reference.object.empty()) return found;
-        const auto [first, last] = local_.equal_range(reference.name);
+        addLocal(reference.name, found);
+        return found;
+    }
+
+    void addLocal(const std::string& name, Targets& found) const {
+        const auto [first, last] = local_.equal_range(name);
         for (auto it = first; it != last; ++it) {
             if (it->second->classId.empty()) found.push_back(it->second);
         }
-        return found;
     }
 
     const ClassInfo* findClass(const web::Module& module, const std::string& name) const {

@@ -71,7 +71,8 @@ ou `includes` permettent alors de compléter.
 
 Les fichiers `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts` et `.cts` du dossier sont
 analysés, seuls ou à côté de sources C++. `node_modules`, `dist`, `coverage`, les fichiers
-`.min.js`, `.d.ts` et ceux de plus de 1 Mio sont ignorés. Rien n'est exécuté : les alias
+`.min.js`, `.d.ts`, ceux de plus de 1 Mio et le code minifié (plus de 20 Kio, lignes de plus de 500
+caractères en moyenne) sont ignorés. Rien n'est exécuté : les alias
 d'import sont lus dans `tsconfig.json`, `jsconfig.json` et `vite.config.*`.
 
 Règles actives : complexité, taille et imbrication des fonctions, code dupliqué ou jamais appelé,

@@ -104,11 +104,29 @@ private:
 
     /// Un rappel peut s'exécuter zéro ou plusieurs fois ; un composant se juge à part.
     void nested(TSNode function, unsigned depth) {
-        const std::string_view name = textOf(field(function, "name"), source_);
-        if (isComponentOrHook(name)) return;
+        if (isComponentOrHook(nameOf(function))) return;
         const bool before = returned_;
         for (const TSNode child : childrenOf(function)) visit(child, true, depth + 1);
         returned_ = before;  // Ses retours ne quittent pas le composant.
+    }
+
+    /// « const Barre = memo((props) => ...) » : le composant porte le nom de la variable.
+    std::string_view nameOf(TSNode function) const {
+        if (const TSNode own = field(function, "name"); !ts_node_is_null(own)) {
+            return textOf(own, source_);
+        }
+        TSNode parent = ts_node_parent(function);
+        while (typeOf(parent) == "arguments") {
+            const TSNode call = ts_node_parent(parent);
+            const std::string_view wrapper = textOf(field(call, "function"), source_);
+            if (!wrapper.ends_with("memo") && !wrapper.ends_with("forwardRef") &&
+                wrapper != "observer") {
+                return {};
+            }
+            parent = ts_node_parent(call);
+        }
+        return typeOf(parent) == "variable_declarator" ? textOf(field(parent, "name"), source_)
+                                                       : std::string_view{};
     }
 
     void branch(TSNode node, unsigned depth) {
@@ -306,7 +324,10 @@ bool isFixedList(TSNode call, std::string_view source) {
         return !arguments.empty() && typeOf(arguments.front()) == "object";
     }
     if (typeOf(object) == "array") return true;
-    const std::string_view name = textOf(object, source);
+    // « MOIS[langue] » ou « TABLES.mois » : une entrée d'une table écrite dans le code.
+    TSNode table = object;
+    while (!ts_node_is_null(field(table, "object"))) table = field(table, "object");
+    const std::string_view name = textOf(table, source);
     return name.size() > 1 && std::ranges::all_of(name, [](char c) {
                return isUpper(c) || c == '_' || std::isdigit(static_cast<unsigned char>(c)) != 0;
            });
