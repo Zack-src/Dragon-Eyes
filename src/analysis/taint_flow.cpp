@@ -119,7 +119,7 @@ struct FlowRule {
 constexpr std::array kFlowRules{
     FlowRule{FlowSink::Kind::Value, "security-unvalidated-flow",
              "Entrée utilisateur transmise entre fonctions sans contrôle", Severity::Error,
-             "Donnée externe obtenue par une autre fonction, non validée : ",
+             "Donnée externe non validée utilisée ici : ",
              "Vérifier bornes et contenu avant usage"},
     FlowRule{FlowSink::Kind::Query, "security-sql-injection",
              "Entrée utilisateur dans le texte d'une requête SQL", Severity::Error,

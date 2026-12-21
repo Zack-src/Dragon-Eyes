@@ -62,6 +62,24 @@ private:
 
 }  // namespace
 
+namespace {
+
+void dropEchoes(std::vector<Issue>& issues) {
+    constexpr std::string_view kProven = "security-sql-injection";
+    std::set<std::pair<std::string, unsigned>> proven;
+    for (const Issue& issue : issues) {
+        if (issue.ruleId == kProven) proven.emplace(issue.location.file, issue.location.line);
+    }
+    std::set<std::pair<std::string, unsigned>> said;
+    std::erase_if(issues, [&](const Issue& issue) {
+        const std::pair<std::string, unsigned> place{issue.location.file, issue.location.line};
+        if (issue.ruleId == "security-sql-concat") return proven.contains(place);
+        return issue.ruleId == kProven && !said.insert(place).second;
+    });
+}
+
+}  // namespace
+
 double computeScore(const std::vector<Issue>& issues, unsigned codeLines) {
     double penalty = 0.0;
     for (const Issue& issue : issues) {
@@ -107,6 +125,7 @@ void analyze(Project& project, const RuleSet& rules, const Config& config) {
             throw std::runtime_error("la règle " + info.id + " a échoué : " + error.what());
         }
     }
+    dropEchoes(issues);
     std::ranges::stable_sort(issues, [](const Issue& a, const Issue& b) {
         return std::tie(b.severity, a.location.file, a.location.line, a.location.column, a.ruleId) <
                std::tie(a.severity, b.location.file, b.location.line, b.location.column, b.ruleId);

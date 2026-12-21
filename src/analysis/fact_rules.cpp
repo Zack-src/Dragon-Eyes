@@ -114,7 +114,7 @@ constexpr FactRule kFactRules[] = {
      Category::Security, Severity::Error, "Texte exécuté comme du code : {}",
      "Ne pas exécuter de donnée : l'interpréter avec JSON.parse(), ast.literal_eval()..."},
     {FactKind::ConcatenatedQuery, "security-sql-concat", "Requête SQL bâtie avec des valeurs",
-     Category::Security, Severity::Warning, "Requête SQL contenant une valeur variable : {}",
+     Category::Security, Severity::Info, "Requête SQL contenant une valeur variable : {}",
      "Passer les valeurs en paramètres liés ($1, ?), et les noms par une liste blanche"},
     {FactKind::ShellCommand, "security-shell-command", "Commande shell bâtie avec des valeurs",
      Category::Security, Severity::Error, "Commande passée au shell : {}",
