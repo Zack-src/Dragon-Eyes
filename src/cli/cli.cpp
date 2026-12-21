@@ -15,6 +15,7 @@
 #include "profile/sanitizer.hpp"
 #include "project/history.hpp"
 #include "project/loader.hpp"
+#include "project/schema.hpp"
 #include "report/baseline.hpp"
 #include "report/exporters.hpp"
 #include "report/profile_report.hpp"
@@ -323,6 +324,7 @@ private:
         }
         if (!web.empty()) parseWebSources(web, config, project, notes);
         if (!generic.empty()) parseGenericSources(generic, config, project, notes);
+        loadSchema(target, config, project);
         return project;
     }
 

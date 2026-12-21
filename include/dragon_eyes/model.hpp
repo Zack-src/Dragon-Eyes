@@ -448,6 +448,13 @@ struct SanitizerRun {
     std::vector<std::string> notes;
 };
 
+/// Unicité déclarée par le schéma SQL du projet. Noms en minuscules.
+struct UniqueKey {
+    std::string table;
+    std::vector<std::string> columns;
+    bool caseless = false;  ///< Insensible à la casse : « lower(x) », citext, collation.
+};
+
 struct Project {
     std::string name;
     std::string root;
@@ -461,6 +468,7 @@ struct Project {
     std::vector<Commit> commits;
     std::vector<HeaderCost> headerCosts;
     std::vector<LayerRule> layers;
+    std::vector<UniqueKey> uniqueKeys;
     Profile profile;
     SanitizerRun sanitizer;
     std::vector<Issue> issues;
