@@ -1,0 +1,5 @@
+{
+  "architecture": [
+    { "from": "core/", "forbid": "ui/", "reason": "le moteur doit tourner sans interface" }
+  ]
+}
