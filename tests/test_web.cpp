@@ -82,6 +82,7 @@ TEST("web : routes Express") {
     CHECK_EQ(occurrences(open, "security-route-auth"), 1);
     CHECK_EQ(occurrences(open, "security-route-limit"), 1);
     CHECK_EQ(occurrences(open, "security-route-input"), 1);
+    CHECK_EQ(occurrences(open, "security-login-account"), 0);
     // Protections héritées d'un routeur parent, d'un préfixe, d'un middleware écrit sur place.
     const Project guarded = scanWeb("routes");
     test::printIssues(guarded);

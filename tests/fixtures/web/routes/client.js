@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
-const limiter = () => rateLimit({ limit: 5 });
+const limiter = () => rateLimit({ limit: 5, keyGenerator: (req) => req.body.username });
 const guard = limiter();
 const r = Router();
 r.post('/login', guard, async (req, res) => res.json(1));
