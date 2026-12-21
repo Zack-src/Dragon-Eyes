@@ -57,7 +57,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM(FactKind,
                               {FactKind::StaleResponse, "stale-response"},
                               {FactKind::OpenRoute, "open-route"},
                               {FactKind::UnlimitedRoute, "unlimited-route"},
-                              {FactKind::UnvalidatedRoute, "unvalidated-route"}})
+                              {FactKind::UnvalidatedRoute, "unvalidated-route"},
+                              {FactKind::SharedLoginLimit, "shared-login-limit"}})
 
 NLOHMANN_JSON_SERIALIZE_ENUM(ThreadContext, {{ThreadContext::None, "none"},
                                              {ThreadContext::Overlap, "overlap"},

@@ -151,6 +151,10 @@ constexpr FactRule kFactRules[] = {
     {FactKind::UnvalidatedRoute, "security-route-input", "Corps de requête non validé",
      Category::Security, Severity::Info, "{} : lit req.body sans le valider",
      "Valider le corps par un schéma avant de s'en servir"},
+    {FactKind::SharedLoginLimit, "security-login-account", "Essais de connexion non comptés par compte",
+     Category::Security, Severity::Info,
+     "{} : les essais sont comptés par adresse, pas par compte",
+     "Compter aussi les échecs par nom d'utilisateur : un attaquant change d'adresse"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

@@ -79,6 +79,7 @@ enum class FactKind {
     OpenRoute,
     UnlimitedRoute,
     UnvalidatedRoute,
+    SharedLoginLimit,
 };
 
 struct Fact {

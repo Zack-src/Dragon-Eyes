@@ -104,6 +104,13 @@ private:
         return false;
     }
 
+    /// Connexion limitée, mais rien ne compte les essais visant un même compte.
+    static bool sharedLimit(const RouterStep& route, const Protection& protection) {
+        static const std::regex login("log-?in|sign-?in", std::regex::icase);
+        return protection.limiter && !protection.perAccount && !route.countsAttempts &&
+               std::regex_search(route.paths.front(), login);
+    }
+
     void judge(std::size_t module, std::size_t position, bool guarded) {
         const RouterStep& route = modules_[module].routing.steps[position];
         const Router router{module, route.router};
@@ -127,6 +134,9 @@ private:
         // Derrière un contrôle d'accès, ce n'est plus une porte d'entrée.
         if (writes && entrance && !protection.guard && !protection.limiter) {
             report(module, route, FactKind::UnlimitedRoute, label);
+        }
+        if (writes && sharedLimit(route, protection)) {
+            report(module, route, FactKind::SharedLoginLimit, label);
         }
         if (route.readsBody && !protection.validator) {
             report(module, route, FactKind::UnvalidatedRoute, label);

@@ -17,11 +17,13 @@ struct Protection {
     bool guard = false;    ///< Refuse qui n'est pas identifié ou autorisé.
     bool limiter = false;  ///< Borne le nombre d'essais.
     bool validator = false;
+    bool perAccount = false;  ///< La limite dépend du compte visé, pas seulement de l'adresse.
 
     void add(const Protection& other) {
         guard |= other.guard;
         limiter |= other.limiter;
         validator |= other.validator;
+        perAccount |= other.perAccount;
     }
 };
 
@@ -33,6 +35,7 @@ struct RouterStep {
     Protection protection;
     std::vector<std::string> mounted;  ///< Noms passés tels quels : peut-être des routeurs.
     bool readsBody = false;
+    bool countsAttempts = false;  ///< La fonction tient elle-même un compte des essais.
     unsigned line = 0;
     unsigned column = 0;
 };

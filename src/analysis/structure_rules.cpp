@@ -322,6 +322,7 @@ RuleSet builtinRules() {
     addPracticeRules(rules);
     addSecretRule(rules);
     addSchemaRules(rules);
+    addAccountRules(rules);
     addProfileRules(rules);
     return rules;
 }

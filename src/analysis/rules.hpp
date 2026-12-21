@@ -52,6 +52,7 @@ void addIncludeRules(RuleSet& rules);   ///< Inclusions inutiles, architecture.
 void addPracticeRules(RuleSet& rules);  ///< Cryptographie, TLS, résultats ignorés.
 void addSecretRule(RuleSet& rules);
 void addSchemaRules(RuleSet& rules);  ///< Requêtes face aux unicités du schéma.
+void addAccountRules(RuleSet& rules);  ///< Jetons, codes et champs sensibles, d'après les requêtes.
 void addProfileRules(RuleSet& rules);  ///< Constats de `profile` et `sanitize`.
 
 }  // namespace dragon_eyes

@@ -61,6 +61,8 @@ add_library(
   src/analysis/include_rules.cpp
   src/analysis/practice_rules.cpp
   src/analysis/profile_rules.cpp
+  src/analysis/account_rules.cpp
+  src/analysis/queries.cpp
   src/analysis/schema_rules.cpp
   src/analysis/secrets.cpp
   src/analysis/standards.cpp

@@ -42,6 +42,14 @@ Protection named(const std::string& name) {
     return protection;
 }
 
+/// Une limite par compte se reconnaît à une clé tirée de ce que la requête désigne.
+bool keyedByAccount(const std::string& code) {
+    static const std::regex account(
+        R"(\b(key|keyGenerator)\b[\s\S]*(\bbody\b|user_?name|e-?mail|login|account))",
+        std::regex::icase);
+    return matches(code, account);
+}
+
 /// Une fonction écrite sur place protège si elle sait répondre « non autorisé ».
 Protection inlined(std::string_view body) {
     static const std::regex refusal(R"(\b(401|403)\b|unauthori[sz]ed|forbidden)",
@@ -78,6 +86,7 @@ private:
         if (typeOf(value) == "array") {
             for (const TSNode item : namedChildren(value)) lists_[name].push_back(text(item));
         }
+        if (isFunctionNode(typeOf(value))) values_[name] = text(value);  // Fabrique locale.
         if (typeOf(value) != "call_expression") return;
         const std::string callee = text(field(value, "function"));
         if (callee == "Router" || callee == "express.Router") routing_.routers.insert(name);
@@ -86,6 +95,7 @@ private:
             routing_.applications.insert(name);
         }
         aliases_[name] = callee;
+        values_[name] = text(value);
     }
 
     void step(TSNode call) {
@@ -138,6 +148,7 @@ private:
             step.protection.add(inlined(textOf(node, source_)));
         } else if (type == "call_expression") {
             step.protection.add(named(text(field(node, "function"))));
+            step.protection.perAccount |= keyedByAccount(text(node));
         } else if (type == "spread_element") {
             const std::string list = text(namedChild(node, 0));
             for (const auto& item : lists_[list]) step.mounted.push_back(item);
@@ -147,6 +158,14 @@ private:
             // « const guard = limiter() » : la valeur dit ce que c'est, pas le nom.
             const auto alias = aliases_.find(name);
             step.protection.add(named(alias == aliases_.end() ? name : alias->second));
+            const auto value = values_.find(name);
+            if (value == values_.end()) return;
+            // « limiter() » sans argument : la clé est écrite dans la fabrique.
+            const auto factory = alias != aliases_.end() && value->second == alias->second + "()"
+                                     ? values_.find(alias->second)
+                                     : value;
+            step.protection.perAccount |=
+                factory != values_.end() && keyedByAccount(factory->second);
         }
     }
 
@@ -159,11 +178,15 @@ private:
         step.protection.guard |= matches(body, inlineGuard);
         step.protection.validator |= matches(std::regex_replace(body, jsonParse, "("), validation);
         step.readsBody = body.find("req.body") != std::string::npos;
+        static const std::regex attempts(R"(attempts?\b|lockout|locked_?until|failed_?(logins?|attempts?|count))",
+                                         std::regex::icase);
+        step.countsAttempts = matches(body, attempts);
     }
 
     std::string_view source_;
     Routing routing_;
     std::map<std::string, std::string> aliases_;
+    std::map<std::string, std::string> values_;  ///< Texte de l'appel rangé dans la variable.
     std::map<std::string, std::vector<std::string>> lists_;
 };
 
