@@ -70,7 +70,9 @@ une autre, hors de portée de l'analyse, est signalée à tort.
 `location`... est suivi à travers les appels et les imports jusqu'à une requête SQL
 (`security-sql-injection`), un chemin de fichier (`security-path-traversal`), `eval`,
 `innerHTML` ou une commande (`security-unvalidated-flow`), et les secrets jusqu'aux journaux.
-Une injection ainsi établie remplace le simple `security-sql-concat`. Une valeur passée par
+Une injection ainsi établie remplace le simple `security-sql-concat`. Ce signalement est aussi tu quand chaque morceau de la requête vient d'un texte écrit dans le
+code, chez tous les appelants. La preuve ignore qu'une liste peut être modifiée par une fonction
+à qui on la passe. Une valeur passée par
 `this`, un appel sur un objet inconnu ou une variable de module n'est pas suivie : l'absence
 d'injection signalée ne prouve rien.
 
