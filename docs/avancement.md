@@ -1,0 +1,33 @@
+# Avancement par rapport au cahier des charges
+
+| Section | État | Remarques |
+| --- | --- | --- |
+| 2.1 Projets `.sln`, `.vcxproj`, Makefile | Fait | Interprétés sans exécuter le build. `compile_commands.json` couvre CMake |
+| 2.1 Index, appels, globales, inclusions, héritage | Fait | |
+| 2.2 Style, complexité, refactorisation | Fait | Indique le bloc de lignes à extraire |
+| 2.2 Optimisations | Fait | Copies, constructions en boucle, doubles recherches, parcours mémoire |
+| 2.3 Fonctions dangereuses, entrées non validées, casts | Fait | Entrées suivies entre fonctions ; étiquettes CWE et CERT |
+| 2.3 Secrets, cryptographie, TLS, échecs ignorés | Fait | Ajout hors cahier des charges |
+| 2.3 Injections SQL et de chemin, secrets journalisés, `std::move`, champs inutiles | Fait | Ajout hors cahier des charges |
+| Référence de départ (`baseline`) | Fait | Ajout hors cahier des charges |
+| 2.3 Concurrence, code mort, inclusions, architecture | Fait | Ajout hors cahier des charges |
+| 2.3 Fuites, pointeur nul, non initialisé | Fait | Complété par `--deep` et par `profile` |
+| 2.3 Fonctions longues, grosses classes, duplications | Fait | Variables renommées comprises |
+| 3.1 Graphe interactif | Fait | Fichiers, classes ou symboles ; filtres, zoom, criticité |
+| 3.2 CLI | Fait | |
+| 3.2 Interface graphique | Fait | Page HTML autonome plutôt qu'application native |
+| 3.2 Vue chronologique Git | Fait | Commits, journal, fichiers modifiés et complexes |
+| 4.1 Autres langages | À faire | Marqué « futur » |
+| 4.1 Configuration YAML, TOML | À faire | JSON seulement |
+| 4.2 Plugins : règles et exporteurs | Fait | |
+| 4.2 Connecteurs VS Code, GitLab | Partiel | Via SARIF ; pas de connecteur dédié |
+| 5 Plugins IDE | À faire | Long terme |
+| 6 Temps par fonction, heatmap, appels réels | Fait | Échantillonnage : pas de nombre d'appels, ni de temps moyen ou maximal par appel |
+| 6 Erreurs mémoire, accès concurrents (`sanitize`) | Fait | Ajout hors cahier des charges. Programme à compiler avec `-fsanitize` ; ThreadSanitizer sous Linux seulement |
+| 6 Plantages, allocations, fils | Fait | Windows x64 et Linux |
+
+## Suite proposée
+
+1. **Cache par unité** : ne réanalyser que les fichiers modifiés.
+2. **Comparer deux profils**, avant et après une optimisation.
+3. **Python**, premier autre langage, en alimentant le même modèle `Project`.

@@ -1,0 +1,8 @@
+{
+  "exclude": ["tests/fixtures", "tests/profiled", "tests/sanitized", "legacy"],
+  "architecture": [
+    { "from": "include/dragon_eyes/", "forbid": ["src/", "clang-c/"], "reason": "API publique autonome" },
+    { "from": "src/analysis/", "forbid": ["src/parser/", "clang-c/"], "reason": "les règles ne voient que le modèle" },
+    { "from": "src/util/", "forbid": ["src/analysis/", "src/parser/", "src/cli/"], "reason": "base commune" }
+  ]
+}
