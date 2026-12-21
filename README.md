@@ -111,6 +111,16 @@ Ajouter un langage : une ligne dans `cmake/Languages.cmake`, sa fiche dans `reso
 puis des fixtures fautives et saines. Les clés d'une fiche sont décrites dans
 `src/generic/language.hpp`.
 
+## Routes Express
+
+Chaque route est jugée avec les protections qu'elle hérite des `use()`, de fichier en fichier :
+écriture sans contrôle d'accès (`security-route-auth`), connexion ou inscription sans limite
+d'essais (`security-route-limit`), `req.body` lu sans validation (`security-route-input`).
+
+Les protections sont reconnues à leur nom (`requireUser`, `auth`, `limiter`...) ou, pour une
+fonction écrite sur place, à sa réponse 401 ou 403. Une route d'un routeur dont le montage n'est
+pas compris n'est pas jugée. Ce qu'un contrôle vérifie réellement n'est pas examiné.
+
 ## Schéma SQL
 
 Les fichiers `.sql` du dossier disent ce qui est unique. Les requêtes écrites dans le code, quel
