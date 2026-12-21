@@ -224,7 +224,8 @@ vaut que pour les routes Express. Ce sont des indices tirés des noms et de la f
 
 - `bug-unfiltered-write` : `UPDATE` ou `DELETE` sans `WHERE`, hors tables temporaires, variables de
   table et fonctions qui annoncent tout vider (`clear…`, `reset…`) ;
-- `perf-query-in-loop` : la même lecture exécutée pour chaque élément d'une collection (« N+1 ») ;
+- `perf-query-in-loop` : la même lecture exécutée pour chaque élément d'une collection (« N+1 »), sauf si
+  le nom de la table est calculé ;
 - `bug-missing-transaction` : un remplacement (`DELETE` puis `INSERT`) ou des écritures dans des
   tables liées, sans transaction. La règle se tait si le fichier ou un appelant parle de
   transaction, si la connexion est reçue en paramètre, et en Python ;
