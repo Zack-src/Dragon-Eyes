@@ -103,7 +103,7 @@ private:
         }
         const bool composed = type == "template_string" || type == "array" ||
                               type == "parenthesized_expression" ||
-                              type == "template_substitution";
+                              type == "template_substitution" || type == "spread_element";
         return composed ? pieces(node, depth) : kUnknown;
     }
 
@@ -144,7 +144,7 @@ private:
         const bool method = typeOf(callee) == "member_expression";
         const std::string name = text(method ? field(callee, "property") : callee);
         if (returnsNoText(name)) return {};
-        if (!method) return kUnknown;
+        if (!method) return local(node, depth);
         const TSNode receiver = field(callee, "object");
         const std::vector<TSNode> arguments = namedChildren(field(node, "arguments"));
         if (keepsContent(name)) {
@@ -155,11 +155,60 @@ private:
             }
             return total;
         }
-        if (name == "map" && !arguments.empty() && typeOf(arguments.front()) == "arrow_function") {
-            const TSNode body = field(arguments.front(), "body");
-            return typeOf(body) == "statement_block" ? kUnknown : prove(body, depth + 1);
+        return listResult(name, receiver, arguments, depth);
+    }
+
+    /// Ce que rendent « map », « flatMap » et « Object.entries(TABLE) ».
+    Proof listResult(const std::string& name, TSNode receiver,
+                     const std::vector<TSNode>& arguments, unsigned depth) const {
+        if ((name == "map" || name == "flatMap") && !arguments.empty() &&
+            typeOf(arguments.front()) == "arrow_function") {
+            return returned(arguments.front(), depth);
+        }
+        // « Object.entries(TABLE) » : les entrées d'une table écrite dans le code.
+        const bool entries = name == "entries" || name == "values" || name == "keys";
+        if (entries && text(receiver) == "Object" && arguments.size() == 1) {
+            return prove(arguments.front(), depth + 1);
         }
         return kUnknown;
+    }
+
+    /// Ce que rend une fonction écrite dans le fichier ; ses paramètres sont jugés chez ses
+    /// appelants.
+    Proof local(TSNode node, unsigned depth) const {
+        const std::string name = text(field(node, "function"));
+        for (TSNode scope = ts_node_parent(node); !ts_node_is_null(scope);
+             scope = ts_node_parent(scope)) {
+            const std::string_view type = typeOf(scope);
+            if (type != "statement_block" && type != "program") continue;
+            const auto& known = declarations(scope);
+            const auto found = known.find(name);
+            if (found == known.end()) continue;
+            return isFunctionNode(typeOf(found->second)) ? returned(found->second, depth)
+                                                         : kUnknown;
+        }
+        return kUnknown;
+    }
+
+    /// Toutes les valeurs que la fonction peut rendre.
+    Proof returned(TSNode function, unsigned depth) const {
+        const TSNode body = field(function, "body");
+        if (typeOf(body) != "statement_block") return prove(body, depth + 1);
+        Proof total;
+        std::vector<TSNode> pending{body};
+        while (!pending.empty()) {
+            const TSNode node = pending.back();
+            pending.pop_back();
+            if (typeOf(node) == "return_statement") {
+                const TSNode value = namedChild(node, 0);
+                if (!ts_node_is_null(value)) total.add(prove(value, depth + 1));
+                continue;
+            }
+            for (const TSNode child : childrenOf(node)) {
+                if (!isFunctionNode(typeOf(child))) pending.push_back(child);
+            }
+        }
+        return total;
     }
 
     // --- Noms --------------------------------------------------------------------------------
