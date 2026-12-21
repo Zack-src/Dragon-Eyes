@@ -309,6 +309,7 @@ public:
                 resolver_.resolve(module.file.path, include);
             }
         }
+        for (auto& module : modules_) markTypeImports(module);
     }
 
     void run() {
@@ -342,6 +343,22 @@ public:
     }
 
 private:
+    /// « import {Ligne} from ... » sans « type » : la cible dit si ce sont des interfaces.
+    void markTypeImports(web::Module& module) const {
+        for (std::size_t i = 0; i < module.bindings.size(); ++i) {
+            Include& include = module.file.includes[i];
+            const std::size_t target = resolver_.indexOf(include.target);
+            if (target == kNotFound || module.bindings[i].empty()) continue;
+            include.typeOnly =
+                include.typeOnly ||
+                std::ranges::all_of(module.bindings[i], [&](const std::string& name) {
+                    const auto binding = module.imports.find(name);
+                    return binding != module.imports.end() &&
+                           modules_[target].types.contains(binding->second.imported);
+                });
+        }
+    }
+
     void index(const web::Module& module) {
         local_.clear();
         for (const auto& function : module.functions) local_.emplace(function.name, &function);

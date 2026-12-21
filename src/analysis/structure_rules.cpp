@@ -244,7 +244,7 @@ void missingIncludeRule(const RuleContext& context) {
 }
 
 void includeCycleRule(const RuleContext& context) {
-    const Graph graph = buildGraph(context.project(), {GraphLevel::File, {EdgeKind::Include}});
+    const Graph graph = buildGraph(context.project(), {GraphLevel::File, true, {EdgeKind::Include}});
     for (const auto& cycle : findCycles(graph)) {
         std::string members;
         for (const std::size_t node : cycle) {

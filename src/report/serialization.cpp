@@ -105,7 +105,7 @@ DE_JSON(ClassInfo, id, name, qualifiedName, kind, location, endLine, isTemplate,
         hasCopyConstructor, hasCopyAssignment, hasDefaultedComparison, size, packedSize, bases,
         fields, methodIds)
 DE_JSON(GlobalInfo, id, name, qualifiedName, type, location, isConst, isStatic)
-DE_JSON(Include, spelling, target, line, resolved, system, used)
+DE_JSON(Include, spelling, target, line, resolved, system, used, typeOnly)
 DE_JSON(FileInfo, path, isHeader, hasIncludeGuard, lines, codeLines, commentLines, includes, facts,
         references)
 DE_JSON(CompilerDiagnostic, flag, location, message, isError)

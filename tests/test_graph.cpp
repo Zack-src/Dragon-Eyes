@@ -52,9 +52,9 @@ TEST("niveaux et filtres") {
     const Graph files = buildGraph(project);
     CHECK_EQ(files.nodes.size(), 2U);
     CHECK_EQ(files.edges.size(), 2U);
-    const Graph includes = buildGraph(project, {GraphLevel::File, {EdgeKind::Include}});
+    const Graph includes = buildGraph(project, {GraphLevel::File, false, {EdgeKind::Include}});
     CHECK_EQ(includes.edges.size(), 1U);
-    const Graph symbols = buildGraph(project, {GraphLevel::Symbol, {}});
+    const Graph symbols = buildGraph(project, {GraphLevel::Symbol, false, {}});
     CHECK_EQ(symbols.nodes.size(), 2U);
     CHECK_EQ(symbols.edges.size(), 1U);
     CHECK_EQ(symbols.edges[0].weight, 3U);

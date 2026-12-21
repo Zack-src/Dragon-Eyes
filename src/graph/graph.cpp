@@ -109,6 +109,7 @@ private:
     void addEdges() {
         for (const auto& file : project_.files) {
             for (const auto& include : file.includes) {
+                if (options_.runtimeOnly && include.typeOnly) continue;
                 link(find(files_, file.path), find(files_, include.target), EdgeKind::Include);
             }
         }

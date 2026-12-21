@@ -41,6 +41,7 @@ struct Module {
     std::map<std::string, Binding> imports;      ///< Nom local -> origine.
     std::map<std::string, std::string> exports;  ///< Nom exporté -> nom local.
     std::vector<std::vector<std::string>> bindings;  ///< Par inclusion : noms qu'elle apporte.
+    std::set<std::string> types;  ///< Interfaces et alias de types déclarés.
     std::set<std::string> unguarded;  ///< Fonctions async qui laissent sortir leurs erreurs.
     std::vector<FunctionFlow> flows;  ///< Par fonction ; vide pour le moteur générique.
     Proofs proofs;  ///< Ce qui permet de taire une requête faite de textes fixes.

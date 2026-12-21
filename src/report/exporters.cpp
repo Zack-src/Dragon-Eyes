@@ -238,9 +238,9 @@ private:
             {"sanitizer", project.sanitizer.program.empty() ? json(nullptr)
                                                             : sanitizerToJson(project.sanitizer)},
             {"graphs",
-             {{"file", graphToJson(buildGraph(project, {GraphLevel::File, {}}))},
-              {"class", graphToJson(buildGraph(project, {GraphLevel::Class, {}}))},
-              {"symbol", graphToJson(buildGraph(project, {GraphLevel::Symbol, {}}))}}}};
+             {{"file", graphToJson(buildGraph(project, {GraphLevel::File, false, {}}))},
+              {"class", graphToJson(buildGraph(project, {GraphLevel::Class, false, {}}))},
+              {"symbol", graphToJson(buildGraph(project, {GraphLevel::Symbol, false, {}}))}}}};
     }
 };
 

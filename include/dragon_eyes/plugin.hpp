@@ -16,7 +16,7 @@
 #define DRAGON_EYES_STR(x) DRAGON_EYES_STR2(x)
 
 /// À incrémenter à chaque changement incompatible des en-têtes publics.
-#define DRAGON_EYES_API_VERSION 5
+#define DRAGON_EYES_API_VERSION 6
 
 #if defined(_MSC_VER)
 #define DRAGON_EYES_ABI                                                                 \

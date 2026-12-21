@@ -301,6 +301,7 @@ struct Include {
     bool resolved = true;
     bool system = false;  ///< Forme <...>.
     bool used = true;     ///< Faux si rien de ce qu'elle apporte ne sert.
+    bool typeOnly = false;  ///< N'apporte que des types TypeScript, effacés à la compilation.
 };
 
 struct FileInfo {

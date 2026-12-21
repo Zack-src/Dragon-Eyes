@@ -206,8 +206,16 @@ class Imports {
 public:
     Imports(const Source& source, Module& module) : source_(source), module_(module) {}
 
+    /// « import type », « export type » : rien n'en reste à l'exécution.
+    static bool saysType(TSNode node) {
+        return std::ranges::any_of(childrenOf(node), [](TSNode child) {
+            return !ts_node_is_named(child) && typeOf(child) == "type";
+        });
+    }
+
     void addInclude(TSNode node, const std::string& specifier, std::vector<std::string> names) {
         Include include;
+        include.typeOnly = saysType(node);
         include.spelling = specifier;
         include.line = lineOf(node);
         module_.file.includes.push_back(std::move(include));
@@ -417,6 +425,9 @@ private:
         if (type == "comment") return;
         if (type == "import_statement") return imports_.importStatement(node);
         if (type == "export_statement") imports_.exportStatement(node);
+        if (type == "interface_declaration" || type == "type_alias_declaration") {
+            module_.types.insert(source_.text(field(node, "name")));
+        }
         if (isFunction(type)) return function(node, unit, depth);
         if (isClass(type)) return classDeclaration(node, unit, depth);
         if (type == "identifier" || type == "shorthand_property_identifier") {
@@ -458,7 +469,9 @@ private:
         }
         if (typeOf(node) != "variable_declarator") return;
         const TSNode name = field(node, "name");
-        if (typeOf(name) == "identifier" && isFixedText(field(node, "value"), scope)) {
+        const TSNode value = field(node, "value");
+        if (typeOf(name) == "identifier" &&
+            (isFixedText(value, scope) || isFromSource(value, scope))) {
             constants_.insert(source_.text(name));
         }
     }

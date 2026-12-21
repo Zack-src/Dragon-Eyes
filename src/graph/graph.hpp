@@ -41,6 +41,7 @@ struct Graph {
 
 struct GraphOptions {
     GraphLevel level = GraphLevel::File;
+    bool runtimeOnly = false;  ///< Sans les inclusions qui n'apportent que des types.
     std::set<EdgeKind> kinds;  ///< Vide = toutes.
 };
 

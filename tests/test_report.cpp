@@ -76,7 +76,7 @@ TEST("HTML : le contenu analysé ne peut pas sortir du script") {
 
 TEST("DOT : guillemets échappés") {
     std::ostringstream out;
-    writeDot(buildGraph(sample(), {GraphLevel::Symbol, {}}), out);
+    writeDot(buildGraph(sample(), {GraphLevel::Symbol, false, {}}), out);
     CHECK(out.str().find("f\\\"g") != std::string::npos);
 }
 
