@@ -41,6 +41,8 @@ bool declaresOneOf(const std::string& header, const std::unordered_set<std::stri
           "min_element", "lower_bound", "upper_bound", "binary_search"}},
         {"chrono", {"chrono"}},
         {"cmath", {"abs", "fabs", "sqrt", "pow", "floor", "ceil", "round", "lround", "isnan"}},
+        // La STL de MSVC déclare condition_variable dans <mutex>.
+        {"condition_variable", {"condition_variable", "condition_variable_any", "cv_status"}},
         {"compare", {"strong_ordering", "weak_ordering", "partial_ordering"}},
         {"cstddef", {"size_t", "ptrdiff_t", "nullptr_t", "byte", "max_align_t", "offsetof"}},
         {"cstdint",
