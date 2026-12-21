@@ -113,6 +113,13 @@ TEST("web : balises écrites malgré un composant partagé") {
     CHECK(reported(project, "maint-raw-element", "pages/Edit.tsx"));
 }
 
+TEST("web : composants de même structure") {
+    const Project project = scanWeb("twins");
+    test::printIssues(project);
+    CHECK_EQ(occurrences(project, "maint-duplicate-component"), 1);
+    CHECK(reported(project, "maint-duplicate-component", "Invoices.jsx"));
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
