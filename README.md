@@ -1,6 +1,6 @@
 # Dragon-Eyes
 
-Analyseur de projets C, C++, JavaScript et TypeScript : problèmes de sécurité, anomalies, performance et
+Analyseur de projets C, C++, JavaScript, TypeScript et Python : problèmes de sécurité, anomalies, performance et
 maintenabilité, avec un graphe interactif des dépendances et la mesure des programmes en cours
 d'exécution. L'analyse statique s'appuie sur le véritable
 AST de clang (libclang) pour le C et le C++, et sur tree-sitter pour le web, pas sur des
@@ -73,6 +73,24 @@ React : hooks sous condition ou après un retour (`bug-hook-order`), dépendance
 Pas encore : Svelte et Vue. Sans les
 types, les appels ne sont reliés que par les noms et les imports : un appel sur un objet
 quelconque n'apparaît pas dans le graphe.
+
+## Autres langages
+
+Les autres langages passent par un moteur commun, piloté par une fiche qui dit quels nœuds de la
+grammaire tree-sitter sont des fonctions, des branches, des appels ou des imports. Seul Python a
+sa fiche pour l'instant ([resources/languages/python.json](resources/languages/python.json)).
+
+Sont analysés : complexité et taille des fonctions, classes, code dupliqué, fonctions privées
+(`_nom`) jamais appelées, imports inutiles, introuvables ou circulaires, secrets, adresses en
+clair, `except: pass` sans commentaire, `eval`, commandes shell et requêtes SQL bâties avec des
+valeurs.
+
+C'est une analyse **moins fine** que celle du C++ : ni types ni suivi des valeurs, et un graphe
+relié par les seuls noms et imports. Un bon score ne veut pas dire que le code est sûr.
+
+Ajouter un langage : sa grammaire dans `cmake/TreeSitter.cmake`, sa fiche dans
+`resources/languages/`, son enregistrement dans `src/generic/language.cpp` et `CMakeLists.txt`,
+puis des fixtures fautives et propres.
 
 ## Analyse approfondie
 

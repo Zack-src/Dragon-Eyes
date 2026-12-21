@@ -11,6 +11,8 @@ chemin ─> project/ ─> parser/ ─> Project ─> analysis/ ─> Project + pro
 | `src/project/` | Découverte des sources et options, configuration, historique Git |
 | `src/parser/` | Extraction depuis l'AST, en parallèle, une unité par tâche |
 | `src/web/` | Frontal JavaScript et TypeScript (tree-sitter), vers le même modèle |
+| `src/generic/` | Moteur des autres langages, décrits par une fiche |
+| `resources/languages/` | Les fiches, embarquées dans l'exécutable |
 | `src/analysis/` | Règles et moteur |
 | `src/profile/` | Exécution mesurée d'un programme, seul dossier à lancer du code utilisateur |
 | `src/profile/agent/` | Bibliothèque chargée dans le programme mesuré |
