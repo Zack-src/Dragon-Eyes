@@ -1,6 +1,7 @@
 // Une même lecture répétée pour chaque élément d'une collection (« N+1 »).
 #include <algorithm>
 #include <cctype>
+#include <regex>
 #include <set>
 
 #include "analysis/sql_source.hpp"
@@ -215,6 +216,14 @@ bool isLookup(const Words& words) {
     return reads;
 }
 
+/// La table lue porte un nom calculé à l'exécution : les requêtes ne peuvent pas être réunies.
+/// Une constante en majuscules et un préfixe de base (« ${db}.t ») ne comptent pas.
+bool readsComputedTable(std::string_view text) {
+    static const std::regex computed(
+        R"((?:FROM|From|from|JOIN|Join|join)\s*\(?\s*\[?(?:\$?\{(?![A-Z0-9_]+\})[^}]*\}(?!\]?\.)|%))");
+    return std::regex_search(text.begin(), text.end(), computed);
+}
+
 /// L'appel est dans une boucle, et ce qu'il reçoit change à chaque tour.
 bool runsPerItem(const Source& source, const std::vector<Loop>& loops, std::size_t call) {
     const std::size_t close = source.match[call];
@@ -239,7 +248,7 @@ void checkLookups(const RuleContext& context, const Source& source,
     const std::vector<Loop> loops = loopsOf(source);
     std::set<std::size_t> reported;
     for (const Literal& literal : literals) {
-        if (!isLookup(literal.words)) continue;
+        if (!isLookup(literal.words) || readsComputedTable(source.at(literal.token))) continue;
         for (const std::size_t call : executionsOf(source, context.project(), literal)) {
             if (runsPerItem(source, loops, call) && reported.insert(call).second) {
                 reportLookup(context, source, call);
@@ -252,7 +261,7 @@ void checkLookups(const RuleContext& context, const Source& source,
 
 void queryInLoopRule(const RuleContext& context) {
     for (const FileInfo& file : context.project().files) {
-        if (isSkipped(file.path)) continue;
+        if (isSkipped(file.path) || !mayHoldSql(context.source(file.path))) continue;
         const Source source = readSource(context, file.path);
         const std::vector<Literal> literals = literalsOf(source);
         if (!literals.empty()) checkLookups(context, source, literals);

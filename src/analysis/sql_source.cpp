@@ -61,6 +61,13 @@ bool isAssembled(const Source& source, std::size_t i) {
 
 }  // namespace
 
+bool mayHoldSql(std::string_view text) {
+    const std::string lower = lowercase(std::string(text));
+    return std::ranges::any_of(
+        std::initializer_list<std::string_view>{"select", "insert", "update", "delete"},
+        [&](std::string_view verb) { return lower.find(verb) != std::string::npos; });
+}
+
 Source readSource(const RuleContext& context, const std::string& path) {
     Source source{path, context.source(path), {}, {}};
     source.lexed = lexFile(path, source.text);

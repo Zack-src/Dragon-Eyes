@@ -106,7 +106,7 @@ void checkUnfiltered(const RuleContext& context, const Source& source, const Lit
 
 void unfilteredWriteRule(const RuleContext& context) {
     for (const FileInfo& file : context.project().files) {
-        if (isSkipped(file.path)) continue;
+        if (isSkipped(file.path) || !mayHoldSql(context.source(file.path))) continue;
         const Source source = readSource(context, file.path);
         for (const Literal& literal : literalsOf(source)) {
             checkUnfiltered(context, source, literal);
@@ -246,7 +246,10 @@ std::map<const FunctionInfo*, std::vector<Writing>> writingsOf(const RuleContext
 void missingTransactionRule(const RuleContext& context) {
     for (const FileInfo& file : context.project().files) {
         // Python valide à la demande : l'absence de « commit » ne prouve rien.
-        if (isSkipped(file.path) || file.path.ends_with(".py")) continue;
+        if (isSkipped(file.path) || file.path.ends_with(".py") ||
+            !mayHoldSql(context.source(file.path))) {
+            continue;
+        }
         const Source source = readSource(context, file.path);
         if (speaksOfTransaction(source.text)) continue;
         for (auto& [function, writings] : writingsOf(context, source)) {
@@ -329,6 +332,7 @@ void unknownColumnRule(const RuleContext& context) {
     std::vector<std::pair<std::string, std::vector<Literal>>> files;
     std::vector<Literal> all;
     for (const FileInfo& file : context.project().files) {
+        if (!mayHoldSql(context.source(file.path))) continue;
         std::vector<Literal> literals = literalsOf(readSource(context, file.path));
         std::ranges::copy(literals, std::back_inserter(all));
         if (!isSkipped(file.path)) files.emplace_back(file.path, std::move(literals));

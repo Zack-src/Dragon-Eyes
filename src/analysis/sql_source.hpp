@@ -32,6 +32,9 @@ struct Source {
 
 Source readSource(const RuleContext& context, const std::string& path);
 
+/// Faux si le texte ne cite aucun verbe SQL : inutile alors de le découper.
+bool mayHoldSql(std::string_view text);
+
 /// Une requête écrite d'un seul tenant dans le code.
 struct Literal {
     std::size_t token = 0;
