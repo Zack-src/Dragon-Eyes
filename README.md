@@ -78,7 +78,8 @@ d'injection signalée ne prouve rien.
 
 React : hooks sous condition ou après un retour (`bug-hook-order`), dépendances manquantes
 (`bug-effect-deps`, le commentaire ESLint `react-hooks/exhaustive-deps` est respecté), effet
-`async`, liste sans `key` ou indexée par position, et composant défini dans un composant.
+`async`, liste sans `key` ou indexée par position, composant défini dans un composant, et
+chargement relancé dont la réponse tardive n'est pas écartée (`bug-stale-response`).
 
 Pas encore : Svelte et Vue. Sans les
 types, les appels ne sont reliés que par les noms et les imports : un appel sur un objet
