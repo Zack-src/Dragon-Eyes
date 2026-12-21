@@ -53,7 +53,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM(FactKind,
                               {FactKind::AsyncEffect, "async-effect"},
                               {FactKind::MissingKey, "missing-key"},
                               {FactKind::IndexKey, "index-key"},
-                              {FactKind::NestedComponent, "nested-component"}})
+                              {FactKind::NestedComponent, "nested-component"},
+                              {FactKind::StaleResponse, "stale-response"}})
 
 NLOHMANN_JSON_SERIALIZE_ENUM(ThreadContext, {{ThreadContext::None, "none"},
                                              {ThreadContext::Overlap, "overlap"},

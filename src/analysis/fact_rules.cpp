@@ -138,6 +138,10 @@ constexpr FactRule kFactRules[] = {
      Category::Performance, Severity::Warning,
      "{} est recréé à chaque rendu : son état et son DOM sont perdus",
      "Le déclarer au niveau du module, et lui passer des props"},
+    {FactKind::StaleResponse, "bug-stale-response", "Réponse périmée non écartée",
+     Category::Bug, Severity::Warning,
+     "{} : une réponse lente peut écraser une plus récente",
+     "Annuler la requête précédente (AbortController), ou ignorer sa réponse au nettoyage"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

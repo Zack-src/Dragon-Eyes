@@ -75,6 +75,7 @@ enum class FactKind {
     MissingKey,
     IndexKey,
     NestedComponent,
+    StaleResponse,
 };
 
 struct Fact {

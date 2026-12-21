@@ -328,6 +328,116 @@ void checkList(TSNode call, std::string_view source, std::vector<ReactFinding>& 
     }
 }
 
+// --- Réponses périmées ----------------------------------------------------------------------
+
+/// Les « modifier » des « const [valeur, modifier] = useState() » du composant.
+Names stateSetters(TSNode function, std::string_view source) {
+    Names setters;
+    walk(field(function, "body"), [&](TSNode node) {
+        if (typeOf(node) != "variable_declarator") return;
+        const std::string_view hook = hookOf(field(node, "value"), source);
+        if (hook != "useState" && hook != "useReducer") return;
+        const TSNode setter = namedChild(field(node, "name"), 1);
+        if (!ts_node_is_null(setter)) setters.emplace(textOf(setter, source));
+    });
+    return setters;
+}
+
+/// Vrai si un des modificateurs est appelé sous `node`, à partir de l'octet `from`.
+bool setsState(TSNode node, const Names& setters, std::string_view source, std::size_t from) {
+    bool sets = false;
+    walk(node, [&](TSNode inner) {
+        if (typeOf(inner) != "call_expression") return;
+        // La fin de l'appel : « setX(await f()) » attend dans ses arguments.
+        sets = sets || (ts_node_end_byte(inner) > from &&
+                        setters.contains(std::string(textOf(field(inner, "function"), source))));
+    });
+    return sets;
+}
+
+/// Vrai si un état reçoit une valeur après une attente : dans un `.then()`, ou après `await`.
+bool setsAfterWaiting(TSNode callback, const Names& setters, std::string_view source) {
+    std::size_t waited = static_cast<std::size_t>(-1);
+    bool inThen = false;
+    walk(callback, [&](TSNode node) {
+        const std::string_view type = typeOf(node);
+        if (type == "await_expression") {
+            waited = std::min<std::size_t>(waited, ts_node_start_byte(node));
+        }
+        const TSNode callee = field(node, "function");
+        if (type == "call_expression" && textOf(field(callee, "property"), source) == "then") {
+            inThen = inThen || setsState(field(node, "arguments"), setters, source, 0);
+        }
+    });
+    return inThen || setsState(callback, setters, source, waited);
+}
+
+/// Annulation ou numéro de requête : tout ce qui permet d'écarter une réponse tardive.
+bool discardsLate(TSNode callback, std::string_view source) {
+    bool discards = false;
+    walk(callback, [&](TSNode node) {
+        const std::string_view type = typeOf(node);
+        const std::string_view text = textOf(node, source);
+        if (type == "identifier" || type == "property_identifier" ||
+            type == "shorthand_property_identifier") {
+            discards = discards || text == "AbortController" || text == "signal" ||
+                       text == "abort" || text == "current";
+        }
+        // Un effet qui rend un nettoyage, ou un drapeau consulté avant d'écrire.
+        if (type == "return_statement" && isFunctionNode(typeOf(namedChild(node, 0)))) {
+            discards = true;
+        }
+        if (type == "variable_declarator") {
+            const std::string_view value = textOf(field(node, "value"), source);
+            discards = discards || value == "true" || value == "false";
+        }
+    });
+    return discards;
+}
+
+/// Vrai si la liste de dépendances peut faire rejouer la fonction.
+bool changes(const std::vector<TSNode>& arguments) {
+    if (arguments.size() < 2) return true;
+    return std::ranges::any_of(childrenOf(arguments[1]),
+                               [](TSNode child) { return ts_node_is_named(child); });
+}
+
+/// Noms des fonctions que les effets du composant appellent ou reçoivent.
+Names runByEffects(TSNode function, std::string_view source) {
+    Names run;
+    walk(field(function, "body"), [&](TSNode node) {
+        const std::string_view hook = hookOf(node, source);
+        if (hook != "useEffect" && hook != "useLayoutEffect") return;
+        walk(field(node, "arguments"), [&](TSNode inner) {
+            if (typeOf(inner) == "identifier") run.emplace(textOf(inner, source));
+        });
+    });
+    return run;
+}
+
+/// Un chargement relancé quand une valeur change : la réponse la plus lente gagne.
+void checkStale(TSNode function, std::string_view source, std::vector<ReactFinding>& found) {
+    const Names setters = stateSetters(function, source);
+    if (setters.empty()) return;
+    const Names run = runByEffects(function, source);
+    walk(field(function, "body"), [&](TSNode node) {
+        const std::string_view hook = hookOf(node, source);
+        const bool effect = hook == "useEffect" || hook == "useLayoutEffect";
+        if (!effect && hook != "useCallback") return;
+        const std::vector<TSNode> arguments = argumentsOf(node);
+        if (arguments.empty() || !changes(arguments)) return;
+        // Un rappel mémorisé ne compte que si un effet le relance ; un clic ne se chevauche pas.
+        if (!effect) {
+            const TSNode name = field(ts_node_parent(node), "name");
+            if (!run.contains(std::string(textOf(name, source)))) return;
+        }
+        const TSNode callback = arguments.front();
+        if (setsAfterWaiting(callback, setters, source) && !discardsLate(callback, source)) {
+            found.push_back({FactKind::StaleResponse, node, std::string(hook)});
+        }
+    });
+}
+
 /// Composant déclaré dans un autre et affiché en JSX : React le remonte à chaque rendu.
 void checkNested(TSNode function, std::string_view source, std::vector<ReactFinding>& found) {
     std::vector<std::pair<std::string_view, TSNode>> inner;
@@ -371,6 +481,7 @@ std::vector<ReactFinding> inspectComponent(TSNode function, std::string_view sou
     walk(field(function, "body"),
          [&](TSNode node) { checkDependencies(node, names, source, found); });
     checkNested(function, source, found);
+    checkStale(function, source, found);
     return found;
 }
 
