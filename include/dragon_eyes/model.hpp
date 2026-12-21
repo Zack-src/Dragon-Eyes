@@ -8,6 +8,8 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -486,6 +488,8 @@ struct Project {
     std::vector<HeaderCost> headerCosts;
     std::vector<LayerRule> layers;
     std::vector<UniqueKey> uniqueKeys;
+    /// Colonnes de chaque table créée par les fichiers .sql ; « * » : liste incomplète.
+    std::map<std::string, std::set<std::string>> tableColumns;
     Profile profile;
     SanitizerRun sanitizer;
     std::vector<Issue> issues;

@@ -2,6 +2,7 @@
 // les textes écrits en entier sont jugés : au moindre doute, la règle se tait.
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <regex>
@@ -735,6 +736,83 @@ void missingTransactionRule(const RuleContext& context) {
     }
 }
 
+// --- Colonnes inconnues ----------------------------------------------------------------------
+
+/// Colonnes qu'une requête écrit : « insert into t (a, b) » ou « update t set a = ... ».
+std::vector<std::string> writtenColumns(const Words& words, const Write& write, std::size_t end) {
+    std::vector<std::string> columns;
+    std::size_t at = write.after;
+    if (write.verb == "insert") {
+        if (at >= end || words[at].text != "(") return {};
+        for (++at; at + 1 < end && isName(words[at].text); at += 2) {
+            columns.push_back(words[at].text);  // dragon-eyes-ignore: perf-missing-reserve
+            if (words[at + 1].text == ")") return columns;
+            if (words[at + 1].text != ",") break;
+        }
+        return {};
+    }
+    // Avec « from » ou un alias, la cible n'est pas sûre.
+    if (write.verb != "update" || at >= end || words[at].text != "set") return {};
+    int depth = 0;
+    for (std::size_t i = at; i < end; ++i) {
+        const std::string& text = words[i].text;
+        if (text == "(") ++depth;
+        if (text == ")") --depth;
+        if (depth != 0) continue;
+        if (text == "from" || text == "join") return {};
+        if (text == "where") break;
+        if ((text == "set" || text == ",") && i + 2 < end && isName(words[i + 1].text) &&
+            words[i + 2].text == "=") {
+            columns.push_back(words[i + 1].text);
+        }
+    }
+    return columns;
+}
+
+/// Vrai si le code crée ou modifie lui-même la table : le schéma ne dit alors pas tout.
+bool isShapedByCode(const std::vector<Literal>& literals, const std::string& table) {
+    return std::ranges::any_of(literals, [&](const Literal& literal) {
+        const Words& words = literal.words;
+        const bool shapes = std::ranges::any_of(words, [](const SqlWord& word) {
+            return word.text == "alter" || word.text == "create";
+        });
+        return shapes && std::ranges::find(words, table, &SqlWord::text) != words.end();
+    });
+}
+
+void unknownColumnRule(const RuleContext& context) {
+    const auto& schema = context.project().tableColumns;
+    if (schema.empty()) return;
+    std::vector<std::pair<std::string, std::vector<Literal>>> files;
+    std::vector<Literal> all;
+    for (const FileInfo& file : context.project().files) {
+        std::vector<Literal> literals = literalsOf(readSource(context, file.path));
+        std::ranges::copy(literals, std::back_inserter(all));
+        if (!isSkipped(file.path)) files.emplace_back(file.path, std::move(literals));
+    }
+    for (const auto& [path, literals] : files) {
+        for (const Literal& literal : literals) {
+            for (const Statement& statement : statementsOf(literal.words)) {
+                const auto write = writeOf(literal.words, statement);
+                if (!write) continue;
+                const auto table = schema.find(write->table);
+                if (table == schema.end() || table->second.contains("*")) continue;
+                for (const std::string& column :
+                     writtenColumns(literal.words, *write, statement.end)) {
+                    if (table->second.contains(column) || isShapedByCode(all, write->table)) {
+                        continue;
+                    }
+                    context.report(
+                        {path, literal.line + literal.words[statement.begin].line - 1, 1},
+                        "Colonne " + column + " absente de la table " + write->table +
+                            " telle que les fichiers .sql la créent",
+                        "Corriger le nom, ou ajouter la colonne au schéma");
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 void addQueryRules(RuleSet& rules) {
@@ -746,6 +824,8 @@ void addQueryRules(RuleSet& rules) {
             queryInLoopRule);
     addRule(rules, {"bug-missing-transaction", "Écritures liées sans transaction", Bug, Info},
             missingTransactionRule);
+    addRule(rules, {"bug-unknown-column", "Colonne absente du schéma", Bug, Warning},
+            unknownColumnRule);
 }
 
 }  // namespace dragon_eyes

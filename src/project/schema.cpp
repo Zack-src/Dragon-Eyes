@@ -1,6 +1,8 @@
 #include "project/schema.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <set>
 #include <span>
 
 #include "util/files.hpp"
@@ -113,10 +115,45 @@ void readStatement(Words statement, Project& project) {
     }
 }
 
+/// Colonnes des tables créées. Une liste trop longue est sans risque, une liste incomplète
+/// ferait signaler à tort : au moindre doute, « * ».
+void readColumns(Words words, Project& project) {
+    static constexpr std::string_view kConstraints[]{"constraint", "unique",  "primary", "foreign",
+                                                     "check",      "key",     "index",   "exclude",
+                                                     "fulltext",   "spatial", "period"};
+    for (std::size_t i = 0; i + 2 < words.size(); ++i) {
+        const bool creates = is(words, i, "create") && is(words, i + 1, "table");
+        if (!creates && !(is(words, i, "alter") && is(words, i + 1, "table"))) continue;
+        const Words statement = words.subspan(i);
+        std::set<std::string>& columns = project.tableColumns[tableName(statement, 2)];
+        if (creates) {
+            const Words body = inside(statement.first(std::min(find(statement, ";"), statement.size())));
+            if (body.empty()) columns.insert("*");  // « create table t as select », « like »...
+            for (const Words item : splitTop(body, ",")) {
+                if (item.empty()) continue;
+                const std::string& first = item.front().text;
+                if (first == "like" || first == "[") columns.insert("*");
+                if (std::ranges::find(kConstraints, first) == std::end(kConstraints)) {
+                    columns.insert(first);
+                }
+            }
+            continue;
+        }
+        // Les formes d'« alter » sont trop variées : tous ses mots sont tenus pour des colonnes.
+        for (std::size_t j = 2; j < statement.size() && !is(statement, j, ";") &&
+                                !is(statement, j, "create") && !is(statement, j, "alter");
+             ++j) {
+            columns.insert(statement[j].text);
+        }
+    }
+}
+
 }  // namespace
 
 void readSchema(std::string_view sql, Project& project) {
-    const std::vector<SqlWord> words = splitSql(sql);
+    std::vector<SqlWord> words = splitSql(sql);
+    joinBrackets(words);
+    readColumns(words, project);
     for (const Words statement : splitTop(words, ";")) readStatement(statement, project);
 }
 

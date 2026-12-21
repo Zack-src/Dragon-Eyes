@@ -8,7 +8,7 @@
 
 namespace dragon_eyes {
 
-/// Ajoute à `project.uniqueKeys` celles des fichiers .sql sous `target`.
+/// Ajoute à `project.uniqueKeys` et à `tableColumns` celles des fichiers .sql sous `target`.
 void loadSchema(const std::filesystem::path& target, const Config& config, Project& project);
 
 /// Idem pour le texte d'un seul fichier.
