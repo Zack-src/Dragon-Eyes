@@ -120,6 +120,7 @@ add_library(
   src/web/fixed.cpp
   src/web/flow.cpp
   src/web/module.cpp
+  src/web/mutation.cpp
   src/web/react.cpp
   src/web/route_check.cpp
   src/web/routes.cpp

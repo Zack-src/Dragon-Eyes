@@ -161,6 +161,9 @@ constexpr FactRule kFactRules[] = {
     {FactKind::SwallowedError, "bug-swallowed-error", "Erreur avalée", Category::Bug,
      Severity::Warning, "Échec ni montré ni journalisé : {}",
      "Prévenir l'utilisateur ou écrire au journal, sinon dire en commentaire pourquoi se taire"},
+    {FactKind::StateMutation, "bug-state-mutation", "État ou prop React modifié sur place",
+     Category::Bug, Severity::Warning, "{} modifie la valeur sur place : React ne voit rien changer",
+     "Travailler sur une copie : [...liste], toSorted(), toSpliced()"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

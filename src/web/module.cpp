@@ -668,6 +668,7 @@ private:
         module_.references.emplace_back();
         module_.flows.push_back(analyzeFlow(node, module_.file.path, code_));
         if (isComponentOrHook(name)) addFindings(inspectComponent(node, code_), inner);
+        addFindings(inspectStateMutations(node, name, code_), inner);
         for (const TSNode child : childrenOf(node)) {
             if (!ts_node_eq(child, field(node, "name"))) visit(child, inner, depth + 1);
         }
