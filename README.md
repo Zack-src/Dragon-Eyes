@@ -140,7 +140,9 @@ Chaque route est jugée avec les protections qu'elle hérite des `use()`, de fic
 d'essais (`security-route-limit`), `req.body` lu sans validation (`security-route-input`).
 
 Les protections sont reconnues à leur nom (`requireUser`, `auth`, `limiter`...) ou, pour une
-fonction écrite sur place, à sa réponse 401 ou 403. Une route d'un routeur dont le montage n'est
+fonction écrite sur place ou importée, à sa réponse 401 ou 403. L'application ou le routeur peut
+être déclaré dans un autre fichier. Une réponse 400 écrite à la main, ou `req.body` confié à une
+fonction `parse…`, vaut validation. Une route d'un routeur dont le montage n'est
 pas compris n'est pas jugée. Ce qu'un contrôle vérifie réellement n'est pas examiné.
 
 ## Schéma SQL
