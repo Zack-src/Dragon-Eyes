@@ -11,6 +11,7 @@ TEST("requêtes : défauts repérés") {
     const Project project = test::scanWith("queries/defects", findWebSources, parseWebSources);
     CHECK_EQ(occurrences(project, "bug-unfiltered-write"), 2);
     CHECK_EQ(occurrences(project, "perf-query-in-loop"), 2);
+    CHECK_EQ(occurrences(project, "bug-missing-transaction"), 2);
 }
 
 TEST("requêtes : boucle Python") {
@@ -24,4 +25,5 @@ TEST("requêtes : code correct sans signalement") {
     test::printIssues(project);
     CHECK_EQ(occurrences(project, "bug-unfiltered-write"), 0);
     CHECK_EQ(occurrences(project, "perf-query-in-loop"), 0);
+    CHECK_EQ(occurrences(project, "bug-missing-transaction"), 0);
 }
