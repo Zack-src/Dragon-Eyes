@@ -164,6 +164,9 @@ constexpr FactRule kFactRules[] = {
     {FactKind::StateMutation, "bug-state-mutation", "État ou prop React modifié sur place",
      Category::Bug, Severity::Warning, "{} modifie la valeur sur place : React ne voit rien changer",
      "Travailler sur une copie : [...liste], toSorted(), toSpliced()"},
+    {FactKind::SequentialAwait, "perf-sequential-await", "Attentes en série dans une boucle",
+     Category::Performance, Severity::Info, "{} : chaque tour attend le précédent",
+     "Lancer les lectures ensemble avec Promise.all(), par lots si elles sont nombreuses"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {

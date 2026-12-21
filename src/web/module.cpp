@@ -549,6 +549,7 @@ private:
     }
 
     void react(TSNode node, const Unit& unit) {
+        if (!isTestFile_) addFindings(inspectSequentialAwait(node, code_), unit);
         if (typeOf(node) != "call_expression") return;
         addFindings(inspectReactCall(node, code_), unit);
         addFindings(inspectSubscriptions(node, code_), unit);
