@@ -101,6 +101,18 @@ TEST("web : application importée, imports de types et validations reconnues") {
     CHECK_EQ(occurrences(project, "security-route-input"), 0);
 }
 
+TEST("web : balises écrites malgré un composant partagé") {
+    const Project project = scanWeb("components");
+    test::printIssues(project);
+    // Le bouton et le champ de texte ; ni la case à cocher ni la zone sans composant.
+    CHECK_EQ(occurrences(project, "maint-raw-element"), 2);
+    CHECK_EQ(occurrences(project, "maint-copied-style"), 1);
+    CHECK(std::ranges::any_of(project.issues, [](const Issue& issue) {
+        return issue.message.find("variant=\"outline\"") != std::string::npos;
+    }));
+    CHECK(reported(project, "maint-raw-element", "pages/Edit.tsx"));
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
