@@ -154,6 +154,10 @@ bool isWebFile(const fs::path& path) {
     return std::ranges::find(extensions, lowercase(toUtf8(path.extension()))) != extensions.end();
 }
 
+bool isNativeFile(const fs::path& path) {
+    return isSourceFile(path) || isHeaderFile(path);
+}
+
 fs::path executableDirectory() {
 #ifdef _WIN32
     std::wstring buffer(32768, L'\0');

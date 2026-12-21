@@ -32,8 +32,18 @@ set(report_source "${CMAKE_CURRENT_BINARY_DIR}/report_template.cpp")
 add_custom_command(
   OUTPUT "${report_source}"
   COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/resources/report.html"
-          "-DOUTPUT=${report_source}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+          "-DOUTPUT=${report_source}" -DNAME=kReportTemplate -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
   DEPENDS resources/report.html cmake/EmbedFile.cmake
+  VERBATIM)
+
+# Fiches des langages du moteur générique.
+set(sheet_source "${CMAKE_CURRENT_BINARY_DIR}/python_sheet.cpp")
+add_custom_command(
+  OUTPUT "${sheet_source}"
+  COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/resources/languages/python.json"
+          "-DOUTPUT=${sheet_source}" -DNAME=kPythonSheet -P
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+  DEPENDS resources/languages/python.json cmake/EmbedFile.cmake
   VERBATIM)
 
 # Analyse dynamique : mesure propre à chaque système, et agent chargé dans le programme mesuré.
@@ -67,6 +77,10 @@ add_library(
   src/analysis/unused_fields.cpp
   src/cli/cli.cpp
   src/cli/options.cpp
+  src/generic/checks.cpp
+  src/generic/generic_parser.cpp
+  src/generic/language.cpp
+  src/generic/reader.cpp
   src/graph/graph.cpp
   src/parser/body_analyzer.cpp
   src/parser/call_analyzer.cpp
@@ -111,7 +125,8 @@ add_library(
   src/web/syntax.cpp
   src/web/web_lexer.cpp
   src/web/web_parser.cpp
-  "${report_source}")
+  "${report_source}"
+  "${sheet_source}")
 target_include_directories(dragon_eyes_core PUBLIC src)
 target_include_directories(dragon_eyes_core SYSTEM PUBLIC third_party)
 target_compile_definitions(
@@ -185,7 +200,7 @@ if(LibClang_RESOURCE_DIR)
 endif()
 install(FILES "${tree_sitter_SOURCE_DIR}/LICENSE" RENAME tree-sitter.txt
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dragon-eyes)
-foreach(grammar javascript typescript)
+foreach(grammar javascript typescript python)
   install(FILES "${tree_sitter_${grammar}_SOURCE_DIR}/LICENSE" RENAME tree-sitter-${grammar}.txt
           DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dragon-eyes)
 endforeach()

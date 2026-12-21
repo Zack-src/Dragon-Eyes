@@ -31,6 +31,8 @@ bool isExcluded(const std::vector<std::string>& patterns, const std::string& rel
 bool isSourceFile(const std::filesystem::path& path);
 bool isHeaderFile(const std::filesystem::path& path);
 bool isCFile(const std::filesystem::path& path);
+/// C ou C++, source ou en-tête.
+bool isNativeFile(const std::filesystem::path& path);
 /// JavaScript, TypeScript ou JSX.
 bool isWebFile(const std::filesystem::path& path);
 

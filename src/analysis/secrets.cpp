@@ -114,7 +114,7 @@ bool isAssignment(const Token& token) {
 }
 
 /// Variable qui reçoit le littéral, ou lui est comparée : `nom = "..."`, `nom[] = "..."`,
-/// `nom{"..."}`, `type nom("...")`, `nom == "..."`. En web, aussi `nom: "..."` et
+/// `nom{"..."}`, `type nom("...")`, `nom == "..."`. Hors C et C++, aussi `nom: "..."` et
 /// `nom: type = "..."`.
 std::string_view receiverOf(const std::vector<Token>& tokens, std::size_t literal, bool web) {
     bool assigned = false;
@@ -148,7 +148,7 @@ std::string_view receiverOf(const std::vector<Token>& tokens, std::size_t litera
 void secretRule(const RuleContext& context) {
     for (const auto& file : context.project().files) {
         const LexedFile lexed = lexFile(file.path, context.source(file.path));
-        const bool web = isWebFile(fromUtf8(file.path));
+        const bool web = !isNativeFile(fromUtf8(file.path));
         // Les tests utilisent volontiers de faux secrets.
         const Severity severity = isAuxiliary(file.path) ? Severity::Info : Severity::Error;
         for (std::size_t i = 0; i < lexed.tokens.size(); ++i) {

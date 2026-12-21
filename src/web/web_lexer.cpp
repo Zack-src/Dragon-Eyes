@@ -4,6 +4,7 @@
 #include <cctype>
 #include <set>
 
+#include "generic/language.hpp"
 #include "util/files.hpp"
 #include "web/syntax.hpp"
 
@@ -15,7 +16,7 @@ TokenKind kindOf(std::string_view type, std::string_view text) {
     if (type == "string" || type == "template_string" || type == "regex" || type == "jsx_text") {
         return TokenKind::String;
     }
-    if (type == "number") return TokenKind::Number;
+    if (type == "number" || type == "integer" || type == "float") return TokenKind::Number;
     if (type.ends_with("identifier")) return TokenKind::Identifier;
     const bool word = !text.empty() && std::isalpha(static_cast<unsigned char>(text[0])) != 0;
     return word ? TokenKind::Keyword : TokenKind::Punctuation;
@@ -90,8 +91,10 @@ private:
 }  // namespace
 
 LexedFile lexFile(std::string_view path, std::string_view source) {
-    if (!isWebFile(fromUtf8(path))) return lex(source);
-    const web::Tree tree = web::parse(path, source);
+    const generic::Language* language = generic::languageOf(fromUtf8(path));
+    if (!language && !isWebFile(fromUtf8(path))) return lex(source);
+    const web::Tree tree =
+        language ? web::parseWith(language->grammar, source) : web::parse(path, source);
     if (!tree) return {};
     return WebLexer(source).run(ts_tree_root_node(tree.get()));
 }

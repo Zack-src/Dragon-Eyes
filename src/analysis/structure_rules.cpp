@@ -230,8 +230,8 @@ void missingIncludeRule(const RuleContext& context) {
             if (include.resolved) continue;
             context.report({file.path, include.line, 1},
                            "Inclusion introuvable : " + include.spelling,
-                           isWebFile(fromUtf8(file.path))
-                               ? "Corriger le chemin, ou déclarer l'alias dans tsconfig.json"
+                           !isNativeFile(fromUtf8(file.path))
+                               ? "Corriger le chemin du module importé"
                                : "Compléter « includes » dans dragon-eyes.json, ou l'option -I");
         }
     }
@@ -246,7 +246,7 @@ void includeCycleRule(const RuleContext& context) {
         }
         context.report({graph.nodes[cycle.front()].file, 1, 1},
                        "Inclusions circulaires entre : " + members,
-                       isWebFile(fromUtf8(graph.nodes[cycle.front()].file))
+                       !isNativeFile(fromUtf8(graph.nodes[cycle.front()].file))
                            ? "Déplacer ce qui est partagé dans un module à part"
                            : "Casser le cycle avec une déclaration anticipée ou une interface");
     }

@@ -22,7 +22,7 @@ void unusedIncludeRule(const RuleContext& context) {
     for (const auto& file : context.project().files) {
         for (const auto& include : file.includes) {
             if (include.used) continue;
-            if (isWebFile(fromUtf8(file.path))) {
+            if (!isNativeFile(fromUtf8(file.path))) {
                 context.report({file.path, include.line, 1},
                                include.spelling + " : rien de ce qui est importé ne sert ici",
                                "Retirer l'import");

@@ -7,6 +7,7 @@
 
 #include "analysis/engine.hpp"
 #include "cli/options.hpp"
+#include "generic/generic_parser.hpp"
 #include "graph/graph.hpp"
 #include "parser/parser.hpp"
 #include "plugin/plugin_loader.hpp"
@@ -46,7 +47,7 @@ bool isTerminal(int descriptor) {
 constexpr int kStdout = 1;
 constexpr int kStderr = 2;
 
-constexpr const char* kHelp = R"(Dragon-Eyes : analyse de projets C, C++, JavaScript et TypeScript
+constexpr const char* kHelp = R"(Dragon-Eyes : analyse de projets C, C++, JavaScript, TypeScript et Python
 
 Utilisation : dragon-eyes <commande> [chemin] [options]
 
@@ -64,7 +65,7 @@ Commandes
   help, version
 
 Chemin : dossier, .sln, .slnx, .vcxproj, compile_commands.json, Makefile ou fichier source
-(C, C++, .js, .jsx, .ts, .tsx).
+(C, C++, .js, .jsx, .ts, .tsx, .py).
 Sans chemin, graph, export et gui reprennent le dernier scan lancé depuis ce dossier.
 
 Analyse
@@ -295,21 +296,24 @@ private:
     Project readProject(const fs::path& target, const Config& config, std::string& origin,
                         std::vector<std::string>& notes) const {
         const std::vector<fs::path> web = findWebSources(target, config);
+        const std::vector<fs::path> generic = findGenericSources(target, config);
         std::error_code error;
         ProjectSources sources;
-        if (isWebFile(target) && fs::is_regular_file(target, error)) {
+        const bool script = !isNativeFile(target) && fs::is_regular_file(target, error) &&
+                            (!web.empty() || !generic.empty());
+        if (script) {
             sources.root = target.parent_path();
             sources.name = toUtf8(sources.root.filename());
         } else {
             sources = loadProject(target, config);
         }
         const bool native = !sources.units.empty() || !sources.headers.empty();
-        if (!native && web.empty()) {
-            throw std::runtime_error("aucun fichier C, C++, JavaScript ou TypeScript trouvé dans " +
+        if (!native && web.empty() && generic.empty()) {
+            throw std::runtime_error("aucun fichier C, C++, JavaScript, TypeScript ou Python trouvé dans " +
                                      toUtf8(target));
         }
         notes = sources.notes;
-        origin = native ? sources.origin : "sources web";
+        origin = native ? sources.origin : "parcours du dossier";
         Project project;
         if (native) {
             project = parseNative(sources, config, notes);
@@ -318,6 +322,7 @@ private:
             project.root = toUtf8(sources.root);
         }
         if (!web.empty()) parseWebSources(web, config, project, notes);
+        if (!generic.empty()) parseGenericSources(generic, config, project, notes);
         return project;
     }
 
