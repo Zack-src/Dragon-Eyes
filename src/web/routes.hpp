@@ -35,6 +35,7 @@ struct RouterStep {
     Protection protection;
     std::vector<std::string> mounted;  ///< Noms passés tels quels : peut-être des routeurs.
     bool readsBody = false;
+    bool inert = false;  ///< La fonction, écrite sur place, ne lit rien de la requête.
     bool countsAttempts = false;  ///< La fonction tient elle-même un compte des essais.
     unsigned line = 0;
     unsigned column = 0;
@@ -43,6 +44,7 @@ struct RouterStep {
 struct Routing {
     std::set<std::string> routers;  ///< Variables tenant un Router() ou l'application.
     std::set<std::string> applications;
+    std::set<std::string> refusers;  ///< Fonctions qui répondent « non autorisé ».
     std::vector<RouterStep> steps;
 };
 

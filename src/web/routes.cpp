@@ -65,7 +65,19 @@ public:
 
     Routing run(TSNode root) {
         walk(root, [&](TSNode node) {
-            if (typeOf(node) == "variable_declarator") declare(node);
+            const std::string_view type = typeOf(node);
+            if (type == "variable_declarator") declare(node);
+            if (type == "function_declaration" && inlined(textOf(node, source_)).guard) {
+                routing_.refusers.insert(text(field(node, "name")));
+            }
+            // « import {api} from ... » : l'application est peut-être déclarée ailleurs.
+            if (type == "import_specifier") {
+                const TSNode alias = field(node, "alias");
+                imported_.insert(text(ts_node_is_null(alias) ? field(node, "name") : alias));
+            }
+            if (type == "import_clause" && typeOf(namedChild(node, 0)) == "identifier") {
+                imported_.insert(text(namedChild(node, 0)));
+            }
         });
         std::vector<TSNode> calls;
         walk(root, [&](TSNode node) {
@@ -104,7 +116,7 @@ private:
         const std::string method = text(field(callee, "property"));
         const bool route = method == "get" || method == "post" || method == "put" ||
                            method == "patch" || method == "delete";
-        if (!routing_.routers.contains(router) || (!route && method != "use")) return;
+        if (!mayRoute(router) || (!route && method != "use")) return;
         std::vector<TSNode> arguments = namedChildren(field(call, "arguments"));
         RouterStep step;
         step.router = router;
@@ -122,6 +134,10 @@ private:
         }
         for (const TSNode argument : arguments) middleware(argument, step);
         routing_.steps.push_back(std::move(step));
+    }
+
+    bool mayRoute(const std::string& name) const {
+        return routing_.routers.contains(name) || imported_.contains(name);
     }
 
     static bool isPath(TSNode node) {
@@ -173,11 +189,15 @@ private:
         if (!isFunctionNode(typeOf(handler))) return;  // Contrôleur écrit ailleurs.
         const std::string body = text(handler);
         static const std::regex inlineGuard(R"(if\s*\(\s*!\s*req\.(user|session|auth)\b)");
-        static const std::regex validation(R"(\.(safeParse|parse)(Async)?\(|validat)");
+        // Un schéma, un lecteur à qui le corps est confié, ou un refus 400 écrit à la main.
+        static const std::regex validation(
+            R"(\.(safeParse|parse)(Async)?\(|validat|\bparse\w*\(\s*req\.body|status\(\s*(400|422)\s*\))");
         static const std::regex jsonParse(R"(JSON\.parse\()");
         step.protection.guard |= matches(body, inlineGuard);
         step.protection.validator |= matches(std::regex_replace(body, jsonParse, "("), validation);
         step.readsBody = body.find("req.body") != std::string::npos;
+        // Un bouchon qui ne regarde pas la requête ne permet d'essayer aucun mot de passe.
+        step.inert = body.find("req.") == std::string::npos;
         static const std::regex attempts(R"(attempts?\b|lockout|locked_?until|failed_?(logins?|attempts?|count))",
                                          std::regex::icase);
         step.countsAttempts = matches(body, attempts);
@@ -185,6 +205,7 @@ private:
 
     std::string_view source_;
     Routing routing_;
+    std::set<std::string> imported_;
     std::map<std::string, std::string> aliases_;
     std::map<std::string, std::string> values_;  ///< Texte de l'appel rangé dans la variable.
     std::map<std::string, std::vector<std::string>> lists_;

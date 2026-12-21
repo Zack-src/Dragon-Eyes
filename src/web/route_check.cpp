@@ -32,11 +32,12 @@ public:
 
     void run() {
         // Sans aucune protection nulle part, l'absence sur une route ne dit rien.
-        const bool guarded = std::ranges::any_of(modules_, [](const Module& module) {
-            return std::ranges::any_of(module.routing.steps, [](const RouterStep& step) {
-                return step.protection.guard;
+        bool guarded = false;
+        for (std::size_t i = 0; i < modules_.size(); ++i) {
+            guarded |= std::ranges::any_of(modules_[i].routing.steps, [&](const RouterStep& step) {
+                return step.protection.guard || refuses(i, step);
             });
-        });
+        }
         for (std::size_t i = 0; i < modules_.size(); ++i) {
             const auto& steps = modules_[i].routing.steps;
             for (std::size_t k = 0; k < steps.size(); ++k) {
@@ -67,11 +68,22 @@ private:
         for (std::size_t k = 0; k < steps.size(); ++k) {
             if (!steps[k].method.empty()) continue;
             for (const auto& name : steps[k].mounted) {
-                if (const auto child = routerNamed(module, name)) {
+                const auto parent = routerNamed(module, steps[k].router);
+                if (const auto child = routerNamed(module, name); child && parent) {
                     mounts_.try_emplace(*child, Mount{{module, steps[k].router}, k});
                 }
             }
         }
+    }
+
+    /// Vrai si un intermédiaire importé répond « non autorisé », quel que soit son nom.
+    bool refuses(std::size_t from, const RouterStep& route) const {
+        return std::ranges::any_of(route.mounted, [&](const std::string& name) {
+            const std::size_t target = moduleOf_(modules_[from], name);
+            const auto binding = modules_[from].imports.find(name);
+            return target < modules_.size() && binding != modules_[from].imports.end() &&
+                   modules_[target].routing.refusers.contains(binding->second.imported);
+        });
     }
 
     /// Ce que les use() du routeur, avant le pas `before`, ajoutent pour ce chemin.
@@ -111,12 +123,31 @@ private:
                std::regex_search(route.paths.front(), login);
     }
 
-    void judge(std::size_t module, std::size_t position, bool guarded) {
+    /// Les protections de la route et des use() qui la précèdent, ici et chez son routeur.
+    Protection received(std::size_t module, std::size_t position, const Router& router) const {
         const RouterStep& route = modules_[module].routing.steps[position];
-        const Router router{module, route.router};
         const std::string& path = route.paths.front();
         Protection protection = route.protection;
-        protection.add(used(router, position, path));
+        protection.add(used({module, route.router}, position, path));
+        if (router.first != module) {
+            protection.add(used(router, modules_[router.first].routing.steps.size(), path));
+        }
+        protection.guard |= refuses(module, route);
+        return protection;
+    }
+
+    /// Derrière un contrôle d'accès, ce n'est plus une porte d'entrée.
+    static bool unlimited(const RouterStep& route, const Protection& protection) {
+        return !route.inert && !protection.guard && !protection.limiter;
+    }
+
+    void judge(std::size_t module, std::size_t position, bool guarded) {
+        const RouterStep& route = modules_[module].routing.steps[position];
+        const auto named = routerNamed(module, route.router);
+        if (!named) return;  // Une bibliothèque importée, pas une application.
+        const Router& router = *named;
+        const std::string& path = route.paths.front();
+        Protection protection = received(module, position, router);
         // Un montage inconnu peut apporter n'importe quoi : mieux vaut se taire.
         if (!inherit(router, protection)) return;
 
@@ -131,8 +162,7 @@ private:
             !std::regex_search(path, open)) {
             report(module, route, FactKind::OpenRoute, label);
         }
-        // Derrière un contrôle d'accès, ce n'est plus une porte d'entrée.
-        if (writes && entrance && !protection.guard && !protection.limiter) {
+        if (writes && entrance && unlimited(route, protection)) {
             report(module, route, FactKind::UnlimitedRoute, label);
         }
         if (writes && sharedLimit(route, protection)) {
