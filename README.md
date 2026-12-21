@@ -110,6 +110,17 @@ Ajouter un langage : une ligne dans `cmake/Languages.cmake`, sa fiche dans `reso
 puis des fixtures fautives et saines. Les clés d'une fiche sont décrites dans
 `src/generic/language.hpp`.
 
+## Schéma SQL
+
+Les fichiers `.sql` du dossier disent ce qui est unique. Les requêtes écrites dans le code, quel
+que soit le langage, leur sont comparées :
+
+- `bug-case-unique` : une colonne cherchée avec `lower()` mais unique seulement avec la casse ;
+- `bug-check-then-insert` : une recherche suivie d'une insertion, sans unicité ni verrou.
+
+Sans fichier `.sql`, ces deux règles se taisent. Les requêtes assemblées par un ORM ne sont pas
+vues.
+
 ## Analyse approfondie
 
 `--deep` ajoute l'exécution symbolique de clang, qui suit les chemins d'exécution pour trouver
