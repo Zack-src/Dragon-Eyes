@@ -61,6 +61,7 @@ add_library(
   src/analysis/include_rules.cpp
   src/analysis/practice_rules.cpp
   src/analysis/profile_rules.cpp
+  src/analysis/schema_rules.cpp
   src/analysis/secrets.cpp
   src/analysis/standards.cpp
   src/analysis/structure_rules.cpp
@@ -100,6 +101,7 @@ add_library(
   src/project/loader.cpp
   src/project/msbuild.cpp
   src/project/packages.cpp
+  src/project/schema.cpp
   src/project/xml.cpp
   src/report/baseline.cpp
   src/report/exporters.cpp
@@ -110,6 +112,7 @@ add_library(
   src/util/lexer.cpp
   src/util/process.cpp
   src/util/secret_names.cpp
+  src/util/sql.cpp
   src/web/fixed.cpp
   src/web/flow.cpp
   src/web/module.cpp

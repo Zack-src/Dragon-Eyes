@@ -45,6 +45,8 @@ std::vector<std::string> standardsOf(const std::string& ruleId) {
         {"bug-virtual-destructor", {"CWE-1079", "CERT OOP52-CPP"}},
         {"bug-rule-of-five", {"CWE-415", "CWE-1098"}},
         {"bug-catch-by-value", {"CERT ERR61-CPP"}},
+        {"bug-case-unique", {"CWE-178"}},
+        {"bug-check-then-insert", {"CWE-367"}},
         {"bug-empty-catch", {"CWE-1069", "CWE-390"}},
         {"bug-float-equality", {"CWE-1077"}},
         {"bug-logic", {"CWE-670"}},

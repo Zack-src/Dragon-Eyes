@@ -321,6 +321,7 @@ RuleSet builtinRules() {
     addIncludeRules(rules);
     addPracticeRules(rules);
     addSecretRule(rules);
+    addSchemaRules(rules);
     addProfileRules(rules);
     return rules;
 }
