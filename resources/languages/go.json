@@ -1,0 +1,99 @@
+{
+  "name": "Go",
+  "extensions": [
+    ".go"
+  ],
+  "functions": [
+    "function_declaration"
+  ],
+  "methods": [
+    "method_declaration"
+  ],
+  "anonymous": [
+    "func_literal"
+  ],
+  "groupedParameters": [
+    "parameter_declaration"
+  ],
+  "identifiers": [
+    "identifier",
+    "type_identifier",
+    "field_identifier"
+  ],
+  "variables": [
+    "identifier"
+  ],
+  "members": [
+    {
+      "node": "selector_expression",
+      "object": "operand",
+      "name": "field"
+    }
+  ],
+  "branches": [
+    "if_statement",
+    "expression_switch_statement",
+    "type_switch_statement",
+    "select_statement"
+  ],
+  "loops": [
+    "for_statement"
+  ],
+  "cases": [
+    "expression_case",
+    "type_case",
+    "communication_case"
+  ],
+  "switches": [
+    "expression_switch_statement",
+    "type_switch_statement",
+    "select_statement"
+  ],
+  "logical": [
+    "binary_expression"
+  ],
+  "logicalOperators": [
+    "&&",
+    "||"
+  ],
+  "comments": [
+    "comment"
+  ],
+  "strings": [
+    "interpreted_string_literal",
+    "raw_string_literal",
+    "rune_literal"
+  ],
+  "calls": [
+    {
+      "node": "call_expression",
+      "callee": "function",
+      "arguments": "arguments"
+    }
+  ],
+  "privacy": {
+    "kind": "lowercase"
+  },
+  "packageScope": "directory",
+  "entryNames": [
+    "main",
+    "init"
+  ],
+  "security": {
+    "query": [
+      "Query",
+      "QueryRow",
+      "Exec",
+      "QueryContext",
+      "QueryRowContext",
+      "ExecContext",
+      "Prepare",
+      "Raw"
+    ],
+    "concatenation": "binary_expression",
+    "formats": [
+      "Sprintf",
+      "Sprint"
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "name": "PHP",
+  "extensions": [
+    ".php"
+  ],
+  "functions": [
+    "function_definition"
+  ],
+  "methods": [
+    "method_declaration"
+  ],
+  "anonymous": [
+    "anonymous_function",
+    "arrow_function"
+  ],
+  "classes": [
+    "class_declaration",
+    "interface_declaration",
+    "trait_declaration"
+  ],
+  "identifiers": [
+    "name"
+  ],
+  "variables": [
+    "variable_name"
+  ],
+  "self": [
+    "$this",
+    "self"
+  ],
+  "members": [
+    {
+      "node": "member_access_expression",
+      "object": "object",
+      "name": "name"
+    }
+  ],
+  "branches": [
+    "if_statement",
+    "switch_statement",
+    "catch_clause"
+  ],
+  "loops": [
+    "for_statement",
+    "foreach_statement",
+    "while_statement",
+    "do_statement"
+  ],
+  "flatBranches": [
+    "else_if_clause"
+  ],
+  "ternaries": [
+    "conditional_expression"
+  ],
+  "elses": [
+    "else_clause"
+  ],
+  "cases": [
+    "case_statement"
+  ],
+  "switches": [
+    "switch_statement"
+  ],
+  "logical": [
+    "binary_expression"
+  ],
+  "logicalOperators": [
+    "&&",
+    "||",
+    "and",
+    "or"
+  ],
+  "catch": "catch_clause",
+  "comments": [
+    "comment"
+  ],
+  "strings": [
+    "string",
+    "encapsed_string"
+  ],
+  "calls": [
+    {
+      "node": "function_call_expression",
+      "callee": "function",
+      "arguments": "arguments"
+    },
+    {
+      "node": "member_call_expression",
+      "object": "object",
+      "name": "name",
+      "arguments": "arguments"
+    },
+    {
+      "node": "scoped_call_expression",
+      "object": "scope",
+      "name": "name",
+      "arguments": "arguments"
+    }
+  ],
+  "privacy": {
+    "kind": "modifier",
+    "word": "private"
+  },
+  "annotations": [
+    "attribute_list"
+  ],
+  "stringReferences": true,
+  "security": {
+    "dynamicCode": [
+      "eval",
+      "assert",
+      "create_function"
+    ],
+    "shell": [
+      "system",
+      "exec",
+      "shell_exec",
+      "passthru",
+      "popen",
+      "proc_open"
+    ],
+    "query": [
+      "query",
+      "exec",
+      "prepare",
+      "mysqli_query",
+      "mysql_query",
+      "pg_query",
+      "raw",
+      "whereRaw",
+      "selectRaw"
+    ],
+    "interpolation": [
+      "variable_name"
+    ],
+    "concatenation": "binary_expression",
+    "formats": [
+      "sprintf"
+    ]
+  }
+}

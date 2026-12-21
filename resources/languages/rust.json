@@ -1,0 +1,113 @@
+{
+  "name": "Rust",
+  "extensions": [
+    ".rs"
+  ],
+  "exclude": [
+    "target"
+  ],
+  "functions": [
+    "function_item"
+  ],
+  "anonymous": [
+    "closure_expression"
+  ],
+  "classes": [
+    "impl_item",
+    "trait_item"
+  ],
+  "classNames": [
+    "name",
+    "type"
+  ],
+  "ignoredPrefix": "_",
+  "packageScope": "subtree",
+  "identifiers": [
+    "identifier",
+    "type_identifier",
+    "field_identifier"
+  ],
+  "variables": [
+    "identifier"
+  ],
+  "self": [
+    "self"
+  ],
+  "members": [
+    {
+      "node": "field_expression",
+      "object": "value",
+      "name": "field"
+    },
+    {
+      "node": "scoped_identifier",
+      "object": "path",
+      "name": "name"
+    }
+  ],
+  "branches": [
+    "if_expression",
+    "match_expression"
+  ],
+  "loops": [
+    "for_expression",
+    "while_expression",
+    "loop_expression"
+  ],
+  "elses": [
+    "else_clause"
+  ],
+  "cases": [
+    "match_arm"
+  ],
+  "switches": [
+    "match_expression"
+  ],
+  "logical": [
+    "binary_expression"
+  ],
+  "logicalOperators": [
+    "&&",
+    "||"
+  ],
+  "comments": [
+    "line_comment",
+    "block_comment"
+  ],
+  "strings": [
+    "string_literal",
+    "raw_string_literal",
+    "char_literal"
+  ],
+  "calls": [
+    {
+      "node": "call_expression",
+      "callee": "function",
+      "arguments": "arguments"
+    },
+    {
+      "node": "macro_invocation",
+      "name": "macro"
+    }
+  ],
+  "privacy": {
+    "kind": "unexported",
+    "word": "visibility_modifier"
+  },
+  "annotations": [
+    "attribute_item"
+  ],
+  "security": {
+    "query": [
+      "query",
+      "execute",
+      "prepare",
+      "query_as",
+      "sql_query"
+    ],
+    "concatenation": "binary_expression",
+    "formats": [
+      "format"
+    ]
+  }
+}

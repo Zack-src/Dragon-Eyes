@@ -1,0 +1,120 @@
+{
+  "name": "C#",
+  "extensions": [
+    ".cs"
+  ],
+  "exclude": [
+    "obj"
+  ],
+  "functions": [
+    "local_function_statement"
+  ],
+  "methods": [
+    "method_declaration",
+    "constructor_declaration"
+  ],
+  "anonymous": [
+    "lambda_expression"
+  ],
+  "classes": [
+    "class_declaration",
+    "struct_declaration",
+    "record_declaration",
+    "interface_declaration"
+  ],
+  "identifiers": [
+    "identifier"
+  ],
+  "variables": [
+    "identifier"
+  ],
+  "self": [
+    "this"
+  ],
+  "members": [
+    {
+      "node": "member_access_expression",
+      "object": "expression",
+      "name": "name"
+    }
+  ],
+  "branches": [
+    "if_statement",
+    "switch_statement",
+    "catch_clause"
+  ],
+  "loops": [
+    "for_statement",
+    "foreach_statement",
+    "while_statement",
+    "do_statement"
+  ],
+  "ternaries": [
+    "conditional_expression"
+  ],
+  "cases": [
+    "switch_section"
+  ],
+  "switches": [
+    "switch_statement"
+  ],
+  "logical": [
+    "binary_expression"
+  ],
+  "logicalOperators": [
+    "&&",
+    "||"
+  ],
+  "catch": "catch_clause",
+  "comments": [
+    "comment"
+  ],
+  "strings": [
+    "string_literal",
+    "verbatim_string_literal",
+    "interpolated_string_expression",
+    "character_literal"
+  ],
+  "calls": [
+    {
+      "node": "invocation_expression",
+      "callee": "function",
+      "arguments": "arguments"
+    },
+    {
+      "node": "object_creation_expression",
+      "name": "type",
+      "arguments": "arguments"
+    }
+  ],
+  "privacy": {
+    "kind": "modifier",
+    "word": "private",
+    "unless": "partial"
+  },
+  "annotations": [
+    "attribute_list"
+  ],
+  "security": {
+    "shell": [
+      "Process.Start"
+    ],
+    "query": [
+      "SqlCommand",
+      "ExecuteSqlRaw",
+      "FromSqlRaw",
+      "ExecuteSqlRawAsync",
+      "Query",
+      "QueryAsync",
+      "Execute",
+      "ExecuteAsync"
+    ],
+    "interpolation": [
+      "interpolation"
+    ],
+    "concatenation": "binary_expression",
+    "formats": [
+      "Format"
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "name": "Java",
+  "extensions": [
+    ".java"
+  ],
+  "exclude": [
+    "target"
+  ],
+  "functions": [],
+  "methods": [
+    "method_declaration",
+    "constructor_declaration"
+  ],
+  "anonymous": [
+    "lambda_expression"
+  ],
+  "classes": [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration"
+  ],
+  "identifiers": [
+    "identifier",
+    "type_identifier"
+  ],
+  "variables": [
+    "identifier"
+  ],
+  "self": [
+    "this"
+  ],
+  "members": [
+    {
+      "node": "field_access",
+      "object": "object",
+      "name": "field"
+    }
+  ],
+  "branches": [
+    "if_statement",
+    "switch_expression",
+    "catch_clause"
+  ],
+  "loops": [
+    "for_statement",
+    "enhanced_for_statement",
+    "while_statement",
+    "do_statement"
+  ],
+  "ternaries": [
+    "ternary_expression"
+  ],
+  "cases": [
+    "switch_label"
+  ],
+  "switches": [
+    "switch_expression"
+  ],
+  "logical": [
+    "binary_expression"
+  ],
+  "logicalOperators": [
+    "&&",
+    "||"
+  ],
+  "catch": "catch_clause",
+  "comments": [
+    "line_comment",
+    "block_comment"
+  ],
+  "strings": [
+    "string_literal",
+    "character_literal"
+  ],
+  "calls": [
+    {
+      "node": "method_invocation",
+      "object": "object",
+      "name": "name",
+      "arguments": "arguments"
+    },
+    {
+      "node": "object_creation_expression",
+      "name": "type",
+      "arguments": "arguments"
+    }
+  ],
+  "imports": [
+    {
+      "node": "import_declaration"
+    }
+  ],
+  "resolve": "suffix",
+  "importedName": "scoped_identifier",
+  "privacy": {
+    "kind": "modifier",
+    "word": "private"
+  },
+  "annotations": [
+    "annotation",
+    "marker_annotation"
+  ],
+  "security": {
+    "shell": [
+      "Runtime.getRuntime().exec"
+    ],
+    "query": [
+      "executeQuery",
+      "executeUpdate",
+      "execute",
+      "prepareStatement",
+      "prepareCall",
+      "createQuery",
+      "createNativeQuery"
+    ],
+    "concatenation": "binary_expression",
+    "formats": [
+      "format",
+      "formatted"
+    ]
+  }
+}

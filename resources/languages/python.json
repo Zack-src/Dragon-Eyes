@@ -1,50 +1,135 @@
 {
   "name": "Python",
-  "extensions": [".py", ".pyw"],
-  "exclude": ["venv", "env", "__pycache__", "site-packages", "node_modules"],
-
-  "functions": ["function_definition"],
-  "anonymous": ["lambda"],
-  "classes": ["class_definition"],
-  "decorated": ["decorated_definition"],
-  "bases": "superclasses",
-  "self": ["self", "cls"],
-  "member": { "node": "attribute", "object": "object", "name": "attribute" },
-
-  "branches": ["if_statement", "except_clause", "match_statement"],
-  "loops": ["for_statement", "while_statement"],
-  "flatBranches": ["elif_clause"],
-  "ternaries": ["conditional_expression"],
-  "elses": ["else_clause"],
-  "cases": ["case_clause"],
-  "logical": ["boolean_operator"],
-  "catch": "except_clause",
-  "noop": ["pass_statement"],
-  "comments": ["comment"],
-  "strings": ["string"],
-
-  "calls": { "node": "call", "callee": "function", "arguments": "arguments" },
-
-  "imports": [
-    { "node": "import_statement" },
-    { "node": "import_from_statement", "module": "module_name" }
+  "extensions": [
+    ".py",
+    ".pyw"
   ],
+  "exclude": [
+    "venv",
+    "env",
+    "__pycache__",
+    "site-packages"
+  ],
+  "functions": [
+    "function_definition"
+  ],
+  "classes": [
+    "class_definition"
+  ],
+  "decorated": [
+    "decorated_definition"
+  ],
+  "bases": "superclasses",
+  "identifiers": [
+    "identifier"
+  ],
+  "variables": [
+    "identifier"
+  ],
+  "self": [
+    "self",
+    "cls"
+  ],
+  "members": [
+    {
+      "node": "attribute",
+      "object": "object",
+      "name": "attribute"
+    }
+  ],
+  "branches": [
+    "if_statement",
+    "except_clause",
+    "match_statement"
+  ],
+  "loops": [
+    "for_statement",
+    "while_statement"
+  ],
+  "flatBranches": [
+    "elif_clause"
+  ],
+  "ternaries": [
+    "conditional_expression"
+  ],
+  "elses": [
+    "else_clause"
+  ],
+  "cases": [
+    "case_clause"
+  ],
+  "switches": [
+    "match_statement"
+  ],
+  "logical": [
+    "boolean_operator"
+  ],
+  "catch": "except_clause",
+  "noop": [
+    "pass_statement"
+  ],
+  "comments": [
+    "comment"
+  ],
+  "strings": [
+    "string"
+  ],
+  "calls": [
+    {
+      "node": "call",
+      "callee": "function",
+      "arguments": "arguments"
+    }
+  ],
+  "imports": [
+    {
+      "node": "import_statement"
+    },
+    {
+      "node": "import_from_statement",
+      "module": "module_name"
+    }
+  ],
+  "resolve": "dotted",
   "importedName": "dotted_name",
   "aliasedName": "aliased_import",
   "packageFile": "__init__",
-  "sourceFolders": ["src"],
-  "privatePrefix": "_",
+  "sourceFolders": [
+    "src"
+  ],
   "keepImport": "noqa",
-  "guards": ["try_statement"],
-
+  "guards": [
+    "try_statement"
+  ],
+  "privacy": {
+    "kind": "prefix",
+    "prefix": "_"
+  },
   "security": {
-    "dynamicCode": ["eval", "exec"],
-    "shell": ["os.system", "os.popen", "subprocess.getoutput", "subprocess.getstatusoutput"],
+    "dynamicCode": [
+      "eval",
+      "exec"
+    ],
+    "shell": [
+      "os.system",
+      "os.popen",
+      "subprocess.getoutput",
+      "subprocess.getstatusoutput"
+    ],
     "shellPrefix": "subprocess.",
     "shellArgument": "shell=True",
-    "query": ["execute", "executemany", "executescript", "raw"],
-    "interpolation": "interpolation",
+    "query": [
+      "execute",
+      "executemany",
+      "executescript",
+      "raw"
+    ],
+    "interpolation": [
+      "interpolation"
+    ],
     "concatenation": "binary_operator",
-    "format": "format"
+    "formats": [
+      "format"
+    ]
   }
 }
