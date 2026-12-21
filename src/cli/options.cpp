@@ -1,10 +1,12 @@
 #include "cli/options.hpp"
 
 #include <charconv>
+#include <filesystem>
 #include <functional>
 #include <map>
 
 #include "project/config.hpp"
+#include "util/files.hpp"
 
 namespace dragon_eyes {
 
@@ -118,6 +120,23 @@ void assignPositional(std::vector<std::string> positional, Options& options) {
     if (!positional.empty()) options.path = positional.front();
 }
 
+/// `--diff[=référence]`, ou `--diff référence` : le mot suivant n'est pris que s'il ne désigne
+/// ni une option ni un chemin existant.
+void readDiff(const std::vector<std::string>& arguments, std::size_t& i, Options& options) {
+    std::string reference = "HEAD";
+    std::error_code error;
+    if (const auto equals = arguments[i].find('='); equals != std::string::npos) {
+        reference = arguments[i].substr(equals + 1);
+    } else if (i + 1 < arguments.size() && !arguments[i + 1].starts_with('-') &&
+               !std::filesystem::exists(fromUtf8(arguments[i + 1]), error)) {
+        reference = arguments[++i];
+    }
+    if (reference.empty() || reference.starts_with('-')) {
+        throw UsageError("référence Git refusée « " + reference + " »");
+    }
+    options.diff = reference;
+}
+
 }  // namespace
 
 Options parseOptions(const std::vector<std::string>& arguments) {
@@ -138,6 +157,10 @@ Options parseOptions(const std::vector<std::string>& arguments) {
             flag->second(options);
             continue;
         }
+        if (argument == "--diff" || argument.starts_with("--diff=")) {
+            readDiff(arguments, i, options);
+            continue;
+        }
         const auto [name, value] = splitOption(argument);
         const auto entry = values().find(name);
         if (entry == values().end()) throw UsageError("option inconnue « " + argument + " »");
@@ -145,6 +168,9 @@ Options parseOptions(const std::vector<std::string>& arguments) {
         entry->second(options, value ? *value : arguments[i]);
     }
     assignPositional(std::move(positional), options);
+    if (options.diff && options.command != "scan" && options.command != "help") {
+        throw UsageError("--diff ne vaut que pour scan");
+    }
     return options;
 }
 

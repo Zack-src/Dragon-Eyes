@@ -38,6 +38,7 @@ struct Options {
     bool noOpen = false;
     bool noCache = false;
     bool noBaseline = false;
+    std::optional<std::string> diff;  ///< Référence Git de `scan --diff`.
     std::string project;  ///< Sources du programme exécuté par profile ou sanitize.
     std::vector<std::string> programArguments;
     unsigned duration = 0;

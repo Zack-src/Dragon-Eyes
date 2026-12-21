@@ -99,6 +99,7 @@ add_library(
   src/profile/sanitizer_log.cpp
   src/profile/tables.cpp
   ${profile_sources}
+  src/project/changes.cpp
   src/project/config.cpp
   src/project/history.cpp
   src/project/loader.cpp

@@ -13,6 +13,7 @@
 #include "plugin/plugin_loader.hpp"
 #include "profile/builder.hpp"
 #include "profile/sanitizer.hpp"
+#include "project/changes.hpp"
 #include "project/history.hpp"
 #include "project/loader.hpp"
 #include "project/schema.hpp"
@@ -88,6 +89,8 @@ Résultats
   --min-severity <niv>   Masque ce qui est en dessous de info, warning ou error
   --fail-on <niv>        Code de sortie 1 si un nouveau problème atteint ce niveau (CI)
   --no-baseline          Montre aussi les problèmes acceptés par baseline
+  --diff [référence]     scan : ne montre que ce qui concerne les changements depuis une
+                         référence Git (défaut : HEAD, le travail non commité)
   -q, --quiet            Masque la progression
 
 Profil et sanitize (le programme est réellement exécuté, avec vos droits)
@@ -113,7 +116,11 @@ public:
 
     int scan() {
         const Exporter* exporter = options_.format.empty() ? nullptr : &findExporter();
-        const Project project = analyzePath(options_.path.empty() ? "." : options_.path);
+        const std::string path = options_.path.empty() ? "." : options_.path;
+        // Vérifiée avant l'analyse, qui peut être longue.
+        const std::string commit = options_.diff ? diffCommit(path) : std::string();
+        Project project = analyzePath(path);
+        if (options_.diff) restrictToChanges(project, commit);
         if (exporter != nullptr || !options_.output.empty()) {
             emit([&](std::ostream& out) {
                 if (exporter != nullptr) {
@@ -220,6 +227,23 @@ private:
         command.insert(command.end(), options_.programArguments.begin(),
                        options_.programArguments.end());
         return command;
+    }
+
+    std::string diffCommit(const std::string& path) const {
+        const fs::path target = normalized(fromUtf8(path));
+        std::error_code error;
+        return resolveReference(fs::is_directory(target, error) ? target : target.parent_path(),
+                                *options_.diff);
+    }
+
+    /// Ne garde que ce qui concerne le diff. Le score reste celui du projet entier.
+    void restrictToChanges(Project& project, const std::string& commit) const {
+        const Changes changes = readChanges(fromUtf8(project.root), commit);
+        const std::size_t hidden = keepChanged(project, changes);
+        if (options_.quiet) return;
+        std::cerr << "Diff avec " << *options_.diff << " : " << changes.size()
+                  << " fichier(s) modifié(s), " << hidden
+                  << " problème(s) hors du diff non montré(s) (score : projet entier)\n";
     }
 
     /// Analyse et présente le projet, complété par une exécution.
