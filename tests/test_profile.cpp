@@ -54,7 +54,10 @@ TEST("profil : temps par fonction et graphe d'appels") {
     const ProfiledFunction& hottest = profile.functions.front();
     CHECK_EQ(hottest.name, "hotLoop");
     CHECK(!hottest.functionId.empty());
-    CHECK(hottest.selfMs > 150);
+    // En part du total, et non en millisecondes attendues : hotLoop tourne un temps d'horloge, et
+    // une machine chargée ne lui laisse qu'une partie du processeur.
+    CHECK(hottest.selfMs > profile.cpuMs * 0.6);
+    CHECK(hottest.selfMs > 30);
     CHECK(hottest.selfMs < 700);
     const ProfiledFunction* busy = named(profile, "busy");
     const ProfiledFunction* cold = named(profile, "coldWork");
@@ -99,7 +102,7 @@ TEST("profil : fils et attentes") {
     const auto busiest = std::ranges::max_element(profile.threads, {}, &ThreadProfile::cpuMs);
     CHECK(busiest != profile.threads.end());
     if (busiest == profile.threads.end()) return;
-    CHECK(busiest->cpuMs > 70);
+    CHECK(busiest->cpuMs > 30);
     CHECK(std::ranges::any_of(busiest->activity, [](double share) { return share > 0.5; }));
     CHECK(std::ranges::any_of(profile.threads,
                               [](const ThreadProfile& thread) { return thread.name == "worker"; }));

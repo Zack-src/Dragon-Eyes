@@ -21,7 +21,7 @@ unsigned long long hotLoop(int milliseconds) {
 }
 
 void coldWork() {
-    sink = sink + hotLoop(20);
+    sink = sink + hotLoop(60);
 }
 
 void busy() {
