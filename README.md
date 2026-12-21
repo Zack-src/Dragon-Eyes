@@ -109,6 +109,11 @@ Ils sont reconnus à leur nom ; le dossier `ui` ou `components` qui les contient
 balise qui reprend au moins 60 % des classes d'une variante (table `variants` du composant, ou à
 défaut son style de base) est signalée à part, avec la variante à employer (`maint-copied-style`).
 
+Deux composants dont les arbres JSX ont au moins 70 % de traits communs (balises, emboîtement,
+attributs, classes ; ni les textes ni les valeurs) sont signalés en famille
+(`maint-duplicate-component`, seuil `similarity`). Il faut au moins 8 éléments, les dessins SVG ne
+comptant pas.
+
 Pas encore : Svelte et Vue. Sans les
 types, les appels ne sont reliés que par les noms et les imports : un appel sur un objet
 quelconque n'apparaît pas dans le graphe.
@@ -318,6 +323,7 @@ libérée ou l'accès concurrent : règles `bug-runtime-memory`, `bug-runtime-ra
 | `maint-large-class` | `methods` (25), `fields` (20) |
 | `maint-low-cohesion` | `groups` (1), `minMethods` (6) |
 | `maint-duplicate-code` | `tokens` (80), `lines` (8) |
+| `maint-duplicate-component` | `similarity` (70) |
 | `perf-struct-padding` | `bytes` (8), `percent` (20) |
 
 Pour ignorer un cas précis, dans le code, sur la ligne ou juste au-dessus :
