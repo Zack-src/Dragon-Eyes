@@ -364,13 +364,24 @@ Names stateSetters(TSNode function, std::string_view source) {
     return setters;
 }
 
+/// `setX((prev) => ({...prev, [id]: lignes}))` : chaque réponse a sa case, l'ordre est sans effet.
+bool storesByKey(TSNode call) {
+    TSNode body = field(namedChild(field(call, "arguments"), 0), "body");
+    while (typeOf(body) == "parenthesized_expression") body = namedChild(body, 0);
+    if (typeOf(body) != "object") return false;
+    return std::ranges::any_of(childrenOf(body), [](TSNode entry) {
+        return typeOf(entry) == "pair" &&
+               typeOf(field(entry, "key")) == "computed_property_name";
+    });
+}
+
 /// Vrai si un des modificateurs est appelé sous `node`, à partir de l'octet `from`.
 bool setsState(TSNode node, const Names& setters, std::string_view source, std::size_t from) {
     bool sets = false;
     walk(node, [&](TSNode inner) {
         if (typeOf(inner) != "call_expression") return;
         // La fin de l'appel : « setX(await f()) » attend dans ses arguments.
-        sets = sets || (ts_node_end_byte(inner) > from &&
+        sets = sets || (ts_node_end_byte(inner) > from && !storesByKey(inner) &&
                         setters.contains(std::string(textOf(field(inner, "function"), source))));
     });
     return sets;
