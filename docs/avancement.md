@@ -17,7 +17,7 @@
 | 3.2 CLI | Fait | |
 | 3.2 Interface graphique | Fait | Page HTML autonome plutôt qu'application native |
 | 3.2 Vue chronologique Git | Fait | Commits, journal, fichiers modifiés et complexes |
-| 4.1 Autres langages | Partiel | JavaScript, TypeScript et React ; Python par le moteur générique |
+| 4.1 Autres langages | Fait | JavaScript, TypeScript et React ; Python, Go, Java, Rust, C# et PHP par le moteur générique |
 | 4.1 Configuration YAML, TOML | À faire | JSON seulement |
 | 4.2 Plugins : règles et exporteurs | Fait | |
 | 4.2 Connecteurs VS Code, GitLab | Partiel | Via SARIF ; pas de connecteur dédié |
@@ -31,4 +31,4 @@
 1. **Cache par unité** : ne réanalyser que les fichiers modifiés.
 2. **Comparer deux profils**, avant et après une optimisation.
 3. **Suivi des valeurs** pour le web : dire si une saisie atteint vraiment une requête.
-4. **Svelte et Vue**, puis d'autres fiches de langage selon les besoins.
+4. **Svelte et Vue**, Kotlin, Ruby, Swift par de nouvelles fiches.

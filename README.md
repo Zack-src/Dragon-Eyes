@@ -1,6 +1,6 @@
 # Dragon-Eyes
 
-Analyseur de projets C, C++, JavaScript, TypeScript et Python : problèmes de sécurité, anomalies, performance et
+Analyseur de projets C, C++, JavaScript, TypeScript, Python, Go, Java, Rust, C# et PHP : problèmes de sécurité, anomalies, performance et
 maintenabilité, avec un graphe interactif des dépendances et la mesure des programmes en cours
 d'exécution. L'analyse statique s'appuie sur le véritable
 AST de clang (libclang) pour le C et le C++, et sur tree-sitter pour le web, pas sur des
@@ -85,20 +85,28 @@ quelconque n'apparaît pas dans le graphe.
 ## Autres langages
 
 Les autres langages passent par un moteur commun, piloté par une fiche qui dit quels nœuds de la
-grammaire tree-sitter sont des fonctions, des branches, des appels ou des imports. Seul Python a
-sa fiche pour l'instant ([resources/languages/python.json](resources/languages/python.json)).
+grammaire tree-sitter sont des fonctions, des branches, des appels ou des imports.
 
-Sont analysés : complexité et taille des fonctions, classes, code dupliqué, fonctions privées
-(`_nom`) jamais appelées, imports inutiles, introuvables ou circulaires, secrets, adresses en
-clair, `except: pass` sans commentaire, `eval`, commandes shell et requêtes SQL bâties avec des
-valeurs.
+| Langage | Fiche | Imports suivis | Fonctions jamais appelées |
+| --- | --- | --- | --- |
+| Python | `python.json` | oui | noms en `_` |
+| Go | `go.json` | non (le compilateur les vérifie) | noms en minuscule, par paquet |
+| Java | `java.json` | classes du projet | méthodes `private` |
+| Rust | `rust.json` | non | fonctions sans `pub`, sous-modules compris |
+| C# | `csharp.json` | non | méthodes `private`, hors classes `partial` |
+| PHP | `php.json` | non | méthodes `private` |
+
+Partout : complexité et taille des fonctions, code dupliqué, secrets, adresses en clair, `catch`
+vide, commandes shell, code exécuté et requêtes SQL bâties avec des valeurs, selon ce que la fiche
+liste.
 
 C'est une analyse **moins fine** que celle du C++ : ni types ni suivi des valeurs, et un graphe
-relié par les seuls noms et imports. Un bon score ne veut pas dire que le code est sûr.
+relié par les seuls noms. Un bon score ne veut pas dire que le code est sûr. PHP n'a été essayé
+que sur les fixtures.
 
-Ajouter un langage : sa grammaire dans `cmake/TreeSitter.cmake`, sa fiche dans
-`resources/languages/`, son enregistrement dans `src/generic/language.cpp` et `CMakeLists.txt`,
-puis des fixtures fautives et propres.
+Ajouter un langage : une ligne dans `cmake/Languages.cmake`, sa fiche dans `resources/languages/`,
+puis des fixtures fautives et saines. Les clés d'une fiche sont décrites dans
+`src/generic/language.hpp`.
 
 ## Analyse approfondie
 
