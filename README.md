@@ -65,7 +65,8 @@ jusqu'à la racine du dépôt Git.
 Aucun système de build n'est exécuté : `scan` peut analyser du code inconnu. En contrepartie, les
 projets Visual Studio sont interprétés partiellement. Les en-têtes des paquets NuGet et vcpkg déjà
 téléchargés sont trouvés ; rien n'est téléchargé. Une note signale les unités mal comprises ; `-I`
-ou `includes` permettent alors de compléter.
+ou `includes` permettent alors de compléter. Une unité que la norme demandée ne compile pas est
+relue en C++20, et une note le dit.
 
 ## Code web
 
@@ -84,7 +85,8 @@ SQL et commande shell bâties avec des valeurs (`security-sql-concat`, `security
 et fonction `async` jamais attendue (`bug-missing-await`). Ces règles ne suivent pas les
 valeurs : ce qui n'est ni fixe ni assaini est signalé, à vérifier. Une constante en
 `MAJUSCULES` est tenue pour fixe. `bug-missing-await` n'est qu'un conseil : une fonction qui confie ses erreurs à
-une autre, hors de portée de l'analyse, est signalée à tort.
+une autre, hors de portée de l'analyse, est signalée à tort. Une fonction qui n'attend que pour
+écrire un journal n'est pas signalée.
 
 **Saisies suivies d'une fonction à l'autre** : ce qui vient de `req.body`, `req.query`,
 `location`... est suivi à travers les appels et les imports jusqu'à une requête SQL
