@@ -120,6 +120,14 @@ TEST("web : composants de même structure") {
     CHECK(reported(project, "maint-duplicate-component", "Invoices.jsx"));
 }
 
+TEST("web : bloc JSX recopié entre deux composants différents") {
+    const Project project = scanWeb("blocks");
+    test::printIssues(project);
+    // Le pied de page entier, et non en plus chacun de ses boutons.
+    CHECK_EQ(occurrences(project, "maint-repeated-jsx"), 1);
+    CHECK_EQ(occurrences(project, "maint-duplicate-component"), 0);
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
