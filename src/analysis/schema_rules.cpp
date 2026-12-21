@@ -4,10 +4,8 @@
 #include <map>
 #include <set>
 
+#include "analysis/queries.hpp"
 #include "analysis/rules.hpp"
-#include "util/files.hpp"
-#include "util/sql.hpp"
-#include "web/web_lexer.hpp"
 
 namespace dragon_eyes {
 
@@ -15,60 +13,8 @@ namespace {
 
 using Words = std::vector<SqlWord>;
 
-struct Query {
-    std::string file;
-    unsigned line = 0;
-    std::size_t offset = 0;
-    Words words;
-};
-
-/// Les textes du code qui ressemblent à des requêtes.
-std::vector<Query> queriesOf(const RuleContext& context) {
-    std::vector<Query> queries;
-    for (const FileInfo& file : context.project().files) {
-        const LexedFile lexed = lexFile(file.path, context.source(file.path));
-        for (const Token& token : lexed.tokens) {
-            if (token.kind != TokenKind::String) continue;
-            const auto first = token.text.find_first_of("\"'`");
-            if (first == std::string_view::npos) continue;
-            const auto last = token.text.rfind(token.text[first]);
-            if (last <= first) continue;
-            Words words = splitSql(token.text.substr(first + 1, last - first - 1));
-            if (words.size() < 3) continue;
-            const std::string& verb = words.front().text;
-            if (verb != "select" && verb != "insert" && verb != "update" && verb != "delete") {
-                continue;
-            }
-            queries.push_back({file.path, token.line, token.offset, std::move(words)});
-        }
-    }
-    return queries;
-}
-
 bool is(const Words& words, std::size_t at, std::string_view text) {
     return at < words.size() && words[at].text == text;
-}
-
-/// Alias (et nom) de chaque table citée ; « » désigne la première.
-std::map<std::string, std::string> tablesOf(const Words& words) {
-    static const std::set<std::string> keywords{"where", "join",  "left",  "right", "inner", "on",
-                                                "set",   "order", "group", "cross", "limit"};
-    std::map<std::string, std::string> tables;
-    for (std::size_t i = 0; i + 1 < words.size(); ++i) {
-        const std::string& word = words[i].text;
-        if (word != "from" && word != "join" && word != "update" && word != "into") continue;
-        const std::string& table = words[i + 1].text;
-        if (table == "(") continue;
-        tables.try_emplace("", table);
-        tables[table] = table;
-        std::size_t alias = i + 2;
-        if (is(words, alias, "as")) ++alias;
-        if (alias < words.size() && !keywords.contains(words[alias].text) &&
-            words[alias].text.size() < 4) {
-            tables[words[alias].text] = table;
-        }
-    }
-    return tables;
 }
 
 struct Column {
