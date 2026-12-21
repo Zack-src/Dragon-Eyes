@@ -176,6 +176,27 @@ fonction écrite sur place ou importée, à sa réponse 401 ou 403. L'applicatio
 fonction `parse…`, vaut validation. Une route d'un routeur dont le montage n'est
 pas compris n'est pas jugée. Ce qu'un contrôle vérifie réellement n'est pas examiné.
 
+## Front contre back
+
+Les requêtes du front (`fetch`, axios, et les fonctions du projet qui les enveloppent, du genre
+`postJson("/api/...")`) sont confrontées aux routes Express du même dossier :
+
+- `bug-api-route` : aucune route ne répond à ce chemin ;
+- `bug-api-method` : la route existe, mais pas avec cette méthode ;
+- `bug-api-body` : un champ est envoyé sous un nom et lu sous un autre.
+
+La règle préfère se taire : projet sans route, adresse calculée, adresse complète, préfixe que
+nulle route ne commence, routeur dont le montage n'est pas compris, `use()` d'un préfixe qui n'est
+ni un routeur ni un intermédiaire reconnu. Une adresse précédée d'une base (`${base}/api/...`)
+n'est jugée que si la plupart des chemins demandés à cette base existent. Quand des routes sont
+enregistrées avec un chemin calculé (`app.post(chemin, ...)` dans une boucle), un chemin écrit
+ailleurs dans le code est tenu pour l'un d'eux. Les champs ne sont comparés que si l'objet envoyé
+et les lectures de `req.body` sont écrits en entier. Les tests et les bouchons ne comptent pas.
+
+Pas vus : les routes d'autres serveurs (Fastify, Nest, Next), les enveloppes écrites comme méthodes
+d'une classe, les adresses prises dans une constante d'un autre fichier, et les routes que
+personne n'appelle.
+
 ## Schéma SQL
 
 Les fichiers `.sql` du dossier disent ce qui est unique. Les requêtes écrites dans le code, quel
