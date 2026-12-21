@@ -2,7 +2,9 @@
 // les textes écrits en entier sont jugés : au moindre doute, la règle se tait.
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <optional>
+#include <regex>
 #include <set>
 
 #include "analysis/rules.hpp"
@@ -606,6 +608,133 @@ void queryInLoopRule(const RuleContext& context) {
     }
 }
 
+// --- Écritures liées sans transaction --------------------------------------------------------
+
+/// Une requête d'écriture et l'appel qui l'exécute.
+struct Writing {
+    std::size_t call = 0;
+    Write write;
+    Words words;
+};
+
+/// Le texte parle de transaction : elle peut entourer les requêtes, ici ou chez l'appelant.
+bool speaksOfTransaction(std::string_view text) {
+    static const std::regex words(
+        "transaction|commit|rollback|\\bbegin\\b|atomic|autocommit|unitofwork|savechanges|"
+        "getconnection|\\b(tx|trx)\\b",
+        std::regex::icase);
+    return std::regex_search(text.begin(), text.end(), words);
+}
+
+/// Un appelant de la fonction parle de transaction dans son fichier.
+bool callerMayOpen(const RuleContext& context, const FunctionInfo& function) {
+    return std::ranges::any_of(context.project().functions, [&](const FunctionInfo& caller) {
+        return std::ranges::find(caller.references, function.id) != caller.references.end() &&
+               speaksOfTransaction(context.source(caller.location.file));
+    });
+}
+
+/// L'objet qui exécute, ou un argument, est reçu de l'appelant : « client.query(...) ».
+bool receivesConnection(const Source& source, const FunctionInfo& function, std::size_t call) {
+    std::set<std::string_view> parameters;
+    std::size_t i = 0;
+    while (i < source.size() && source.lexed.tokens[i].offset < function.startOffset) ++i;
+    while (i < source.size() && source.at(i) != "(" && source.at(i) != "=>") ++i;
+    if (i < source.size() && source.match[i] != kNone) {
+        for (std::size_t j = i + 1; j < source.match[i]; ++j) parameters.insert(source.at(j));
+    }
+    if (call >= 3 && source.at(call - 2) == "." && parameters.contains(source.at(call - 3))) {
+        return true;
+    }
+    const std::size_t close = source.match[call];
+    for (std::size_t j = call + 1; close != kNone && j < close; ++j) {
+        const std::string name = lowercase(std::string(source.at(j)));
+        const bool connection = name.find("conn") != std::string::npos ||
+                                name.find("client") != std::string::npos ||
+                                name.find("session") != std::string::npos || name == "db";
+        if (connection && parameters.contains(source.at(j))) return true;
+    }
+    return false;
+}
+
+std::string singular(const std::string& table) {
+    return table.size() > 3 && table.ends_with('s') ? table.substr(0, table.size() - 1) : table;
+}
+
+/// La requête cite la clé de l'autre table : « order_id » ou « id_order ».
+bool citesKeyOf(const Words& words, const std::string& table) {
+    const std::string one = singular(table);
+    return std::ranges::any_of(words, [&](const SqlWord& word) {
+        return word.text == one + "_id" || word.text == "id_" + one || word.text == one + "id";
+    });
+}
+
+/// Deux écritures qui n'ont de sens qu'ensemble : un remplacement, ou des tables liées.
+bool areLinked(const Writing& first, const Writing& second) {
+    const std::string& a = first.write.table;
+    const std::string& b = second.write.table;
+    if (a == b) return first.write.verb == "delete" && second.write.verb == "insert";
+    return b.starts_with(singular(a) + "_") || a.starts_with(singular(b) + "_") ||
+           citesKeyOf(first.words, b) || citesKeyOf(second.words, a);
+}
+
+/// Entre les deux, rien qui les rende exclusives ou qui répare l'échec.
+bool runTogether(const Source& source, std::size_t from, std::size_t to) {
+    for (std::size_t i = from; i < to; ++i) {
+        const std::string_view text = source.at(i);
+        if (text == "else" || text == "elif" || text == "case" || text == "catch" ||
+            text == "return" || text == "break" || text == "continue") {
+            return false;
+        }
+    }
+    return true;
+}
+
+void checkWrites(const RuleContext& context, const Source& source, const FunctionInfo& function,
+                 std::vector<Writing>& writings) {
+    std::ranges::sort(writings, {}, &Writing::call);
+    for (std::size_t j = 1; j < writings.size(); ++j) {
+        for (std::size_t i = 0; i < j; ++i) {
+            if (writings[i].call == writings[j].call || !areLinked(writings[i], writings[j]) ||
+                !runTogether(source, writings[i].call, writings[j].call)) {
+                continue;
+            }
+            if (callerMayOpen(context, function)) return;
+            context.report({source.path, source.lexed.tokens[writings[j].call].line, 1},
+                           "Écritures liées dans " + writings[i].write.table + " et " +
+                               writings[j].write.table +
+                               " sans transaction : un échec entre les deux laisse la base à "
+                               "moitié modifiée",
+                           "Les exécuter dans une même transaction", function.id);
+            return;
+        }
+    }
+}
+
+void missingTransactionRule(const RuleContext& context) {
+    for (const FileInfo& file : context.project().files) {
+        // Python valide à la demande : l'absence de « commit » ne prouve rien.
+        if (isSkipped(file.path) || file.path.ends_with(".py")) continue;
+        const Source source = readSource(context, file.path);
+        if (speaksOfTransaction(source.text)) continue;
+        std::map<const FunctionInfo*, std::vector<Writing>> functions;
+        for (const Literal& literal : literalsOf(source)) {
+            const auto write = writeOf(literal.words, {0, literal.words.size()});
+            if (!write || isScratchTable(write->table)) continue;
+            const FunctionInfo* function = innermost(context.project(), file.path,
+                                                     source.lexed.tokens[literal.token].offset);
+            if (!function) continue;
+            for (const std::size_t call : executionsOf(source, context.project(), literal)) {
+                if (receivesConnection(source, *function, call)) continue;
+                functions[function].push_back({call, *write, literal.words});
+            }
+        }
+        for (auto& [function, writings] : functions) {
+            checkWrites(context, source, *function, writings);
+        }
+    }
+}
+
 }  // namespace
 
 void addQueryRules(RuleSet& rules) {
@@ -615,6 +744,8 @@ void addQueryRules(RuleSet& rules) {
             unfilteredWriteRule);
     addRule(rules, {"perf-query-in-loop", "Requête exécutée dans une boucle", Performance, Info},
             queryInLoopRule);
+    addRule(rules, {"bug-missing-transaction", "Écritures liées sans transaction", Bug, Info},
+            missingTransactionRule);
 }
 
 }  // namespace dragon_eyes
