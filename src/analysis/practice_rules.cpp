@@ -228,7 +228,7 @@ std::string cleartextHost(std::string_view literal) {
     const bool harmless =
         std::ranges::any_of(std::array{"127.", "0.0.0.0", "10.", "192.168.", "schemas.", "ns."},
                             [&](const char* prefix) { return host.starts_with(prefix); }) ||
-        std::ranges::any_of(std::array{".local", ".test", ".example", "example.com", "example.org",
+        std::ranges::any_of(std::array{".local", ".internal", ".test", ".example", "example.com", "example.org",
                                        "w3.org", "purl.org", "json-schema.org", "xmlsoap.org"},
                             [&](const char* suffix) { return host.ends_with(suffix); });
     return harmless ? std::string{} : host;

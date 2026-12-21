@@ -3,6 +3,7 @@
 // Identifiants et littéraux sont normalisés : une copie dont on a renommé les variables
 // reste détectée. Une empreinte glissante trouve les candidats, étendus ensuite au maximum.
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -38,12 +39,18 @@ std::uint64_t normalize(const Token& token) {
     }
 }
 
+bool isTestScaffold(const std::string& name) {
+    return std::ranges::any_of(
+        std::array{"describe(", "beforeEach(", "afterEach(", "beforeAll(", "afterAll("},
+        [&](const char* prefix) { return name.starts_with(prefix); });
+}
+
 std::vector<Body> collectBodies(const RuleContext& context, std::size_t window) {
     std::unordered_map<std::string, LexedFile> files;
     std::vector<Body> bodies;
     for (const auto& function : context.project().functions) {
-        // Les blocs d'une suite de tests se ressemblent par nature ; chaque test reste comparé.
-        if (!function.isDefinition || function.name.starts_with("describe(")) continue;
+        // Suites et préparations de tests se ressemblent par nature ; chaque test reste comparé.
+        if (!function.isDefinition || isTestScaffold(function.name)) continue;
         const auto [file, inserted] = files.try_emplace(function.location.file);
         if (inserted) file->second = lexFile(function.location.file, context.source(function.location.file));
         const auto& tokens = file->second.tokens;
