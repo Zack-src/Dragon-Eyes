@@ -11,6 +11,9 @@
 | 2.3 Injections SQL et de chemin, secrets journalisés, `std::move`, champs inutiles | Fait | Ajout hors cahier des charges |
 | Référence de départ (`baseline`) | Fait | Ajout hors cahier des charges |
 | 2.3 Concurrence, code mort, inclusions, architecture | Fait | Ajout hors cahier des charges |
+| 2.3 Sécurité web : XSS, code exécuté, requêtes, commandes, routes Express | Fait | Ajout hors cahier des charges. Protections des routes reconnues à leur nom |
+| 2.3 Schéma SQL face aux requêtes | Fait | Ajout hors cahier des charges. Lecture simple du SQL ; les ORM ne sont pas vus |
+| React : hooks, effets, listes, réponses périmées | Fait | Ajout hors cahier des charges |
 | 2.3 Fuites, pointeur nul, non initialisé | Fait | Complété par `--deep` et par `profile` |
 | 2.3 Fonctions longues, grosses classes, duplications | Fait | Variables renommées comprises |
 | 3.1 Graphe interactif | Fait | Fichiers, classes ou symboles ; filtres, zoom, criticité |
@@ -26,9 +29,19 @@
 | 6 Erreurs mémoire, accès concurrents (`sanitize`) | Fait | Ajout hors cahier des charges. Programme à compiler avec `-fsanitize` ; ThreadSanitizer sous Linux seulement |
 | 6 Plantages, allocations, fils | Fait | Windows x64 et Linux |
 
+## Niveau d'analyse selon le langage
+
+| Langage | Analyse | Saisies suivies d'une fonction à l'autre |
+| --- | --- | --- |
+| C, C++ | AST de clang, types compris | oui |
+| JavaScript, TypeScript | tree-sitter, noms et imports | oui |
+| Python, Go, Java, Rust, C#, PHP | moteur générique : structure et motifs | non |
+
+PHP n'a été essayé que sur les fixtures.
+
 ## Suite proposée
 
 1. **Cache par unité** : ne réanalyser que les fichiers modifiés.
-2. **Comparer deux profils**, avant et après une optimisation.
-3. **Suivi des valeurs** pour le web : dire si une saisie atteint vraiment une requête.
-4. **Svelte et Vue**, Kotlin, Ruby, Swift par de nouvelles fiches.
+2. **Suivi des valeurs pour Python**, puis les autres langages du moteur générique.
+3. **Comparer deux profils**, avant et après une optimisation.
+4. **Svelte et Vue** ; Kotlin, Ruby, Swift par de nouvelles fiches.
