@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <set>
 #include <unordered_map>
+#include <utility>
 
 #include "util/secret_names.hpp"
 #include "web/security.hpp"
@@ -133,6 +134,28 @@ ValueOrigins handedTo(std::string_view method, const ValueOrigins& receiver) {
     return method == "catch" || method == "finally" ? ValueOrigins{} : receiver;
 }
 
+/// Rang du paramètre qui reçoit la position dans la liste, qui n'est qu'un nombre.
+int positionParameter(std::string_view method) {
+    static const std::set<std::string_view> lists{"map",   "forEach", "filter",   "flatMap",
+                                                  "some",  "every",   "find",     "findIndex"};
+    if (lists.contains(method)) return 1;
+    return method == "reduce" ? 2 : -1;
+}
+
+/// « !ids.every((id) => Number.isInteger(id)) » : la liste entière n'est faite que de nombres.
+std::string allNumbers(TSNode list, TSNode test, std::string_view source) {
+    const bool numbers = typeOf(list) == "identifier" &&
+                         textOf(test, source).find("Number.is") != std::string_view::npos;
+    return numbers ? std::string(textOf(list, source)) : std::string{};
+}
+
+/// « liste.map(f) » rend ce que f produit, pas la liste.
+bool producesItsOwn(std::string_view method, TSNode call) {
+    const std::vector<TSNode> arguments = argumentsOf(call);
+    return (method == "map" || method == "flatMap") && !arguments.empty() &&
+           isFunctionNode(typeOf(arguments.front()));
+}
+
 /// Nom que valide « motif.test(x) » ou « LISTE.includes(x) », refusé sinon ; vide autrement.
 std::string checkedName(TSNode call, std::string_view source) {
     if (typeOf(call) != "call_expression") return {};
@@ -140,11 +163,16 @@ std::string checkedName(TSNode call, std::string_view source) {
     const TSNode object = field(callee, "object");
     const std::string_view method = textOf(field(callee, "property"), source);
     const std::vector<TSNode> arguments = argumentsOf(call);
-    if (arguments.size() != 1 || typeOf(arguments.front()) != "identifier") return {};
+    if (arguments.size() != 1) return {};
+    const bool plain = typeOf(arguments.front()) == "identifier";
+    if (!plain && method != "every") return {};
+    if (method == "every") return allNumbers(object, arguments.front(), source);
     const bool shape = method == "test" && typeOf(object) == "regex" &&
                        isStrict(textOf(field(object, "pattern"), source));
     const bool listed = method == "includes" && isConstantName(textOf(object, source));
-    return shape || listed ? std::string(textOf(arguments.front(), source)) : std::string{};
+    const bool number = textOf(object, source) == "Number" &&
+                        (method == "isFinite" || method == "isInteger" || method == "isSafeInteger");
+    return shape || listed || number ? std::string(textOf(arguments.front(), source)) : std::string{};
 }
 
 /// « if (!/^M\d{2}$/.test(mois)) return; » : la suite ne voit qu'une valeur de cette forme.
@@ -167,11 +195,36 @@ std::vector<std::string> validatedBy(TSNode statement, std::string_view source) 
         if (op == "||") {
             pending.push_back(field(test, "left"));
             pending.push_back(field(test, "right"));
+        } else if (op == "&&") {
+            // « x !== null && !Number.isInteger(x) » : reste null, ou ce que le test admet.
+            if (textOf(field(field(test, "left"), "operator"), source) == "!==") {
+                pending.push_back(field(test, "right"));
+            }
         } else if (op == "!") {
             names.push_back(checkedName(field(test, "argument"), source));
         }
     }
     return names;
+}
+
+/// Oublie ce que valaient les noms d'un motif.
+void forget(std::unordered_map<std::string, ValueOrigins>& variables, TSNode pattern,
+            std::string_view source) {
+    dragon_eyes::web::walk(pattern, [&](TSNode node) {
+        const std::string_view type = typeOf(node);
+        if (type == "identifier" || type == "shorthand_property_identifier_pattern") {
+            variables.erase(std::string(textOf(node, source)));
+        }
+    });
+}
+
+/// `Object.keys(x)` d'un objet validé par un schéma : des noms fixés par le code.
+bool keepsShape(TSNode call, const std::string& object, const std::string& name,
+                const std::set<std::string>& shaped, std::string_view source) {
+    if (object != "Object" || name != "keys") return false;
+    const std::vector<TSNode> arguments = argumentsOf(call);
+    return arguments.size() == 1 &&
+           shaped.contains(std::string(textOf(arguments.front(), source)));
 }
 
 class Analyzer {
@@ -262,7 +315,11 @@ private:
         if (type == "variable_declarator") return declare(node, depth);
         if (type == "return_statement") {
             const ValueOrigins returned = value(namedChild(node, 0), depth + 1);
-            if (!callback) merge(result_.flow.result, returned);
+            if (!callback) {
+                merge(result_.flow.result, returned);
+            } else if (returns_ != nullptr) {
+                merge(*returns_, returned);
+            }
             return;
         }
         if (type.ends_with("expression") || type.starts_with("jsx_")) {
@@ -330,13 +387,22 @@ private:
     }
 
     /// Rappel anonyme : ses paramètres reçoivent `inputs`, son expression est son résultat.
-    ValueOrigins rappel(TSNode function, const ValueOrigins& inputs, unsigned depth) {
-        bind(field(function, "parameters"), inputs);
+    ValueOrigins rappel(TSNode function, const ValueOrigins& inputs, unsigned depth,
+                        int position = -1) {
+        int rank = 0;
+        for (const TSNode parameter : childrenOf(field(function, "parameters"))) {
+            if (!ts_node_is_named(parameter) || typeOf(parameter) == "comment") continue;
+            forget(variables_, parameter, source_);
+            if (rank++ != position) bind(parameter, inputs);
+        }
         bind(field(function, "parameter"), inputs);
         const TSNode body = field(function, "body");
         if (typeOf(body) != "statement_block") return value(body, depth + 1);
+        ValueOrigins returned;
+        ValueOrigins* const outer = std::exchange(returns_, &returned);
         walk(body, depth + 1, true);
-        return {};
+        returns_ = outer;
+        return returned;
     }
 
     ValueOrigins named(TSNode node) const {
@@ -387,10 +453,11 @@ private:
 
     // --- Appels ----------------------------------------------------------------------------
 
-    FlowArgument argument(TSNode node, const ValueOrigins& receiver, unsigned depth) {
+    FlowArgument argument(TSNode node, const ValueOrigins& receiver, unsigned depth,
+                          int position = -1) {
         FlowArgument result;
         if (isFunctionNode(typeOf(node))) {
-            result.all = rappel(node, receiver, depth);
+            result.all = rappel(node, receiver, depth, position);
             return result;
         }
         if (typeOf(node) != "object") {
@@ -412,6 +479,23 @@ private:
         return result;
     }
 
+    /// L'appel avant que sa cible soit connue : ses arguments, et ce qu'il rend à défaut.
+    PendingCall pendingCall(TSNode node, const std::string& name, bool method,
+                            const ValueOrigins& receiver, unsigned depth) {
+        PendingCall pending;
+        pending.name = name;
+        for (const TSNode child : argumentsOf(node)) {
+            pending.arguments.push_back(
+                argument(child, handedTo(name, receiver), depth, positionParameter(name)));
+        }
+        if (!method || !producesItsOwn(name, node)) pending.otherwise = receiver;
+        // « table.get(clé) » rend ce que la table contient, pas la clé.
+        if (!(method && name == "get" && pending.arguments.size() == 1)) {
+            for (const FlowArgument& each : pending.arguments) merge(pending.otherwise, each.all);
+        }
+        return pending;
+    }
+
     ValueOrigins call(TSNode node, unsigned depth) {
         const bool isNew = typeOf(node) == "new_expression";
         const TSNode callee = field(node, isNew ? "constructor" : "function");
@@ -420,19 +504,9 @@ private:
         const std::string name = text(method ? field(callee, "property") : callee);
         const ValueOrigins receiver = method ? value(object, depth + 1) : ValueOrigins{};
 
-        PendingCall pending;
-        pending.name = name;
+        PendingCall pending = pendingCall(node, name, method, receiver, depth);
         const std::string_view owner = typeOf(object);
         if (owner == "identifier" || owner == "this") pending.object = text(object);
-        for (const TSNode child : argumentsOf(node)) {
-            pending.arguments.push_back(argument(child, handedTo(name, receiver), depth));
-        }
-        pending.otherwise = receiver;
-        // « table.get(clé) » rend ce que la table contient, pas la clé.
-        if (!(method && name == "get" && pending.arguments.size() == 1)) {
-            for (const FlowArgument& each : pending.arguments) merge(pending.otherwise, each.all);
-        }
-
         ValueOrigins known;
         if (hasKnownEffect(node, object, pending, known)) return known;
         // Sans nom simple, la cible ne sera jamais trouvée.
@@ -456,14 +530,7 @@ private:
             if (typeOf(object) == "identifier") merge(variables_[text(object)], call.otherwise);
             return true;
         }
-        return cleans(name) || keepsShape(node, text(object), name);
-    }
-
-    /// `Object.keys(x)` d'un objet validé par un schéma : des noms fixés par le code.
-    bool keepsShape(TSNode call, const std::string& object, const std::string& name) const {
-        if (object != "Object" || name != "keys") return false;
-        const std::vector<TSNode> arguments = argumentsOf(call);
-        return arguments.size() == 1 && shaped_.contains(text(arguments.front()));
+        return cleans(name) || keepsShape(node, text(object), name, shaped_, source_);
     }
 
     // --- Opérations dangereuses ------------------------------------------------------------
@@ -519,6 +586,7 @@ private:
 
     const std::string& path_;
     std::string_view source_;
+    ValueOrigins* returns_ = nullptr;  ///< Reçoit les retours du rappel en cours.
     FunctionFlow result_;
     std::unordered_map<std::string, ValueOrigins> variables_;
     std::set<std::string> shaped_;
