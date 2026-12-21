@@ -80,6 +80,14 @@ TEST("web : gardes, enveloppes et masquages compris") {
     CHECK_EQ(project.files.size(), std::size_t{4});  // Sans le code minifié.
 }
 
+TEST("web : suites de tests, copies imbriquées et journal attendu") {
+    const Project project = scanWeb("suites");
+    test::printIssues(project);
+    CHECK_EQ(occurrences(project, "maint-duplicate-code"), 1);
+    CHECK_EQ(occurrences(project, "maint-long-function"), 0);
+    CHECK_EQ(occurrences(project, "bug-missing-await"), 0);
+}
+
 TEST("web : un fichier qui ferait boucler la grammaire est abandonné") {
     const Project project = scanWeb("broken");
     CHECK_EQ(project.files.size(), std::size_t{1});
