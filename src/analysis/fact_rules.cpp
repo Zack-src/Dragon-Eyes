@@ -158,17 +158,11 @@ constexpr FactRule kFactRules[] = {
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {
-    const auto report = [&](const Fact& fact, const std::string& symbol) {
+    forEachFact(context.project(), [&](const Fact& fact, const std::string& symbol) {
         if (fact.kind != rule.kind) return;
         context.report(fact.location, fill(rule.message, fact.detail),
                        fill(rule.suggestion, fact.detail), symbol);
-    };
-    for (const auto& function : context.project().functions) {
-        for (const auto& fact : function.facts) report(fact, function.id);
-    }
-    for (const auto& file : context.project().files) {
-        for (const auto& fact : file.facts) report(fact, {});
-    }
+    });
 }
 
 struct DangerousFunction {

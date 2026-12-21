@@ -57,6 +57,7 @@ add_library(
   src/analysis/dead_code.cpp
   src/analysis/duplication.cpp
   src/analysis/engine.cpp
+  src/analysis/component_rules.cpp
   src/analysis/fact_rules.cpp
   src/analysis/include_rules.cpp
   src/analysis/practice_rules.cpp

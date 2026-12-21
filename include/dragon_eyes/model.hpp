@@ -80,6 +80,8 @@ enum class FactKind {
     UnlimitedRoute,
     UnvalidatedRoute,
     SharedLoginLimit,
+    RawElement,    ///< Balise HTML écrite à la main dans du JSX ; « balise\tclasses ».
+    StyleVariant,  ///< Variante de style d'un composant ; « nom\tclasses ».
 };
 
 struct Fact {

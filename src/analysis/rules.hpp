@@ -40,7 +40,19 @@ inline void addRule(RuleSet& rules, RuleInfo info, LambdaRule::Body body) {
     rules.push_back(std::make_unique<LambdaRule>(std::move(info), std::move(body)));
 }
 
+/// Chaque fait du projet, avec la fonction qui le porte (vide au niveau d'un fichier).
+template <typename Visit>
+void forEachFact(const Project& project, const Visit& visit) {
+    for (const auto& function : project.functions) {
+        for (const auto& fact : function.facts) visit(fact, function.id);
+    }
+    for (const auto& file : project.files) {
+        for (const auto& fact : file.facts) visit(fact, std::string{});
+    }
+}
+
 void addFactRules(RuleSet& rules);        ///< Une règle par construction repérée dans l'AST.
+void addComponentRules(RuleSet& rules);   ///< Composants React réécrits à la main.
 void addCompilerRules(RuleSet& rules);    ///< Diagnostics de clang, regroupés par thème.
 void addStructureRules(RuleSet& rules);   ///< Métriques, classes, dépendances.
 void addDuplicationRule(RuleSet& rules);  ///< Code copié-collé.

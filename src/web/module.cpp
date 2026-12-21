@@ -369,6 +369,69 @@ bool isValue(TSNode node) {
     return !declared;
 }
 
+/// Une case à cocher ou un fichier ne se remplacent pas par un champ de texte.
+bool takesText(TSNode element, const Source& source) {
+    static const std::set<std::string> textual{"text",   "email", "password", "number",
+                                               "search", "tel",   "url"};
+    for (const TSNode attribute : childrenOf(element)) {
+        if (typeOf(attribute) != "jsx_attribute") continue;
+        if (source.raw(namedChild(attribute, 0)) != "type") continue;
+        const TSNode value = namedChild(attribute, 1);
+        return typeOf(value) == "string" && textual.contains(source.unquoted(value));
+    }
+    return true;
+}
+
+/// Constantes de texte du fichier, pour lire « className={BOUTON} ».
+using Texts = std::map<std::string, std::string, std::less<>>;
+
+/// Les morceaux fixes d'une expression de classes, sans les choix faits à l'exécution.
+void fixedClasses(TSNode node, const Source& source, const Texts& texts, std::string& classes) {
+    const std::string_view type = typeOf(node);
+    if (type == "string_fragment") {
+        classes += ' ';
+        classes += source.raw(node);
+    } else if (type == "identifier") {
+        const auto known = texts.find(source.raw(node));
+        if (known != texts.end()) classes += ' ' + known->second;
+    } else if (type == "string" || type == "template_string" || type == "jsx_expression" ||
+               type == "template_substitution") {
+        for (const TSNode child : childrenOf(node)) fixedClasses(child, source, texts, classes);
+    }
+}
+
+std::string classesOf(TSNode element, const Source& source, const Texts& texts) {
+    std::string classes;
+    for (const TSNode attribute : childrenOf(element)) {
+        if (typeOf(attribute) != "jsx_attribute") continue;
+        if (source.raw(namedChild(attribute, 0)) != "className") continue;
+        fixedClasses(namedChild(attribute, 1), source, texts, classes);
+    }
+    return classes;
+}
+
+/// Au niveau du fichier : les textes nommés, et les tables « variants » d'un composant.
+void readStyles(TSNode node, const Source& source, Texts& texts, std::vector<Fact>& facts) {
+    const TSNode name = field(node, "name");
+    const TSNode value = field(node, "value");
+    if (typeOf(name) != "identifier") return;
+    if (typeOf(value) == "string" || typeOf(value) == "template_string") {
+        std::string classes;
+        fixedClasses(value, source, texts, classes);
+        texts.emplace(source.text(name), std::move(classes));
+        return;
+    }
+    if (typeOf(value) != "object" || !source.raw(name).starts_with("variant")) return;
+    for (const TSNode entry : childrenOf(value)) {
+        if (typeOf(entry) != "pair") continue;
+        const TSNode key = field(entry, "key");
+        std::string classes;
+        fixedClasses(field(entry, "value"), source, texts, classes);
+        const std::string variant = typeOf(key) == "string" ? source.unquoted(key) : source.text(key);
+        facts.push_back({FactKind::StyleVariant, source.at(entry), variant + '\t' + classes, 0});
+    }
+}
+
 class ModuleReader {
 public:
     ModuleReader(const std::string& path, std::string_view source)
@@ -443,7 +506,10 @@ private:
 
     /// Ce qu'un nœud apporte par lui-même, ses enfants étant visités ensuite.
     void inspect(TSNode node, std::string_view type, Unit& unit) {
-        if (type == "variable_declarator") declarator(node, unit);
+        if (type == "variable_declarator") {
+            declarator(node, unit);
+            if (unit.index == kNone) readStyles(node, source_, texts_, module_.file.facts);
+        }
         if (type == "assignment_expression" || type == "augmented_assignment_expression") {
             const std::string_view op = source_.raw(field(node, "operator"));
             if (op != "?\?=" && op != "||=") write(field(node, "left"), unit);
@@ -668,8 +734,20 @@ private:
             used_.insert(source_.text(field(name, "object")));
         } else if (typeOf(name) == "identifier") {
             addReference(unit, node, {}, source_.text(name), true);
+            rawElement(node, source_.text(name), unit);
         }
     }
+
+    /// « <button> » : à comparer plus tard aux composants partagés du projet.
+    void rawElement(TSNode node, const std::string& tag, const Unit& unit) {
+        static const std::set<std::string> replaceable{"button",   "input", "select",
+                                                       "textarea", "table", "dialog"};
+        if (!replaceable.contains(tag) || (tag == "input" && !takesText(node, source_))) return;
+        addFact({FactKind::RawElement, source_.at(node),
+                 tag + '\t' + classesOf(node, source_, texts_), unit.loopDepth},
+                unit);
+    }
+
 
     void emptyCatch(TSNode node, const Unit& unit) {
         const auto body = childrenOf(field(node, "body"));
@@ -709,6 +787,7 @@ private:
     Module module_;
     Imports imports_;
     std::set<std::string> used_;
+    Texts texts_;
     std::set<std::string> constants_;
     std::vector<TSNode> queries_;
 };

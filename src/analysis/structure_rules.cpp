@@ -316,6 +316,7 @@ void addStructureRules(RuleSet& rules) {
 RuleSet builtinRules() {
     RuleSet rules;
     addFactRules(rules);
+    addComponentRules(rules);
     addCompilerRules(rules);
     addStructureRules(rules);
     addDuplicationRule(rules);
