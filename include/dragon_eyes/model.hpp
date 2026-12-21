@@ -81,6 +81,7 @@ enum class FactKind {
     UnvalidatedRoute,
     SharedLoginLimit,
     UncleanedSubscription,
+    SwallowedError,
     RawElement,    ///< Balise HTML écrite à la main dans du JSX ; « balise\tclasses ».
     StyleVariant,  ///< Variante de style d'un composant ; « nom\tclasses ».
     ComponentShape,  ///< Arbre JSX d'un composant : un trait par ligne.

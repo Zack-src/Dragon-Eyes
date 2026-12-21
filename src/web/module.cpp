@@ -438,6 +438,11 @@ public:
     ModuleReader(const std::string& path, std::string_view source)
         : source_(path, source), code_(source), imports_(source_, module_) {
         module_.file.path = path;
+        // Une suite de tests tait et enchaîne à dessein.
+        isTestFile_ = path.find(".test.") != std::string::npos ||
+                      path.find(".spec.") != std::string::npos ||
+                      path.find("tests/") != std::string::npos ||
+                      path.find("e2e/") != std::string::npos;
     }
 
     Module run() {
@@ -547,6 +552,7 @@ private:
         if (typeOf(node) != "call_expression") return;
         addFindings(inspectReactCall(node, code_), unit);
         addFindings(inspectSubscriptions(node, code_), unit);
+        if (!isTestFile_) addFindings(inspectSwallowedError(node, code_), unit);
     }
 
     void addFindings(const std::vector<ReactFinding>& findings, const Unit& unit) {
@@ -792,6 +798,7 @@ private:
     Texts texts_;
     std::set<std::string> constants_;
     std::vector<TSNode> queries_;
+    bool isTestFile_ = false;
 };
 
 }  // namespace

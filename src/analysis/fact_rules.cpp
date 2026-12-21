@@ -158,6 +158,9 @@ constexpr FactRule kFactRules[] = {
     {FactKind::UncleanedSubscription, "bug-effect-cleanup", "Abonnement sans nettoyage",
      Category::Bug, Severity::Warning, "Abonnement jamais retiré : {}",
      "Rendre depuis l'effet une fonction qui appelle removeEventListener() ou clearInterval()"},
+    {FactKind::SwallowedError, "bug-swallowed-error", "Erreur avalée", Category::Bug,
+     Severity::Warning, "Échec ni montré ni journalisé : {}",
+     "Prévenir l'utilisateur ou écrire au journal, sinon dire en commentaire pourquoi se taire"},
 };
 
 void reportFacts(const RuleContext& context, const FactRule& rule) {
