@@ -42,11 +42,33 @@ TEST("web : défauts repérés") {
 
 TEST("web : failles repérées") {
     const Project project = scanWeb("defects");
-    CHECK_EQ(occurrences(project, "security-sql-concat"), 3);
+    CHECK_EQ(occurrences(project, "security-sql-concat"), 4);
     CHECK_EQ(occurrences(project, "security-shell-command"), 1);
     CHECK_EQ(occurrences(project, "security-dynamic-code"), 1);
     CHECK_EQ(occurrences(project, "security-xss"), 2);
     CHECK_EQ(occurrences(project, "bug-missing-await"), 1);
+}
+
+TEST("web : saisies suivies d'une fonction à l'autre") {
+    const Project project = scanWeb("defects");
+    const auto at = [&](const std::string& rule, unsigned line) {
+        return std::ranges::any_of(project.issues, [&](const Issue& issue) {
+            return issue.ruleId == rule && issue.location.file == "flow/handlers.js" &&
+                   issue.location.line == line;
+        });
+    };
+    CHECK(at("security-sql-injection", 6));
+    CHECK(at("security-sql-injection", 10));
+    CHECK(at("security-path-traversal", 15));
+    CHECK(at("security-sensitive-log", 19));
+}
+
+TEST("web : valeurs assainies ou liées, aucune injection établie") {
+    const Project project = scanWeb("flow");
+    test::printIssues(project);
+    // Seul reste le conseil sur les requêtes assemblées, à relire.
+    CHECK_EQ(occurrences(project, "security-sql-concat"),
+             static_cast<std::ptrdiff_t>(project.issues.size()));
 }
 
 TEST("web : règles React") {
