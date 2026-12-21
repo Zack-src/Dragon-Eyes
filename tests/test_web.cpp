@@ -42,7 +42,7 @@ TEST("web : défauts repérés") {
 
 TEST("web : failles repérées") {
     const Project project = scanWeb("defects");
-    CHECK_EQ(occurrences(project, "security-sql-concat"), 4);
+    CHECK_EQ(occurrences(project, "security-sql-concat"), 5);
     CHECK_EQ(occurrences(project, "security-shell-command"), 1);
     CHECK_EQ(occurrences(project, "security-dynamic-code"), 1);
     CHECK_EQ(occurrences(project, "security-xss"), 2);
