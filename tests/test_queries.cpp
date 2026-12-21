@@ -10,10 +10,18 @@ using test::occurrences;
 TEST("requêtes : défauts repérés") {
     const Project project = test::scanWith("queries/defects", findWebSources, parseWebSources);
     CHECK_EQ(occurrences(project, "bug-unfiltered-write"), 2);
+    CHECK_EQ(occurrences(project, "perf-query-in-loop"), 2);
+}
+
+TEST("requêtes : boucle Python") {
+    const Project project =
+        test::scanWith("queries/defects", findGenericSources, parseGenericSources);
+    CHECK_EQ(occurrences(project, "perf-query-in-loop"), 1);
 }
 
 TEST("requêtes : code correct sans signalement") {
     const Project project = test::scanWith("queries/clean", findWebSources, parseWebSources);
     test::printIssues(project);
     CHECK_EQ(occurrences(project, "bug-unfiltered-write"), 0);
+    CHECK_EQ(occurrences(project, "perf-query-in-loop"), 0);
 }
