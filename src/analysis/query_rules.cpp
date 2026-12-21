@@ -361,6 +361,251 @@ void unfilteredWriteRule(const RuleContext& context) {
     }
 }
 
+// --- Requête en boucle -----------------------------------------------------------------------
+
+/// Une boucle qui parcourt une collection : son corps, et les noms propres à chaque tour.
+struct Loop {
+    std::size_t begin = 0;
+    std::size_t end = 0;  ///< Exclu.
+    std::set<std::string> names;
+};
+
+/// Parcours par lots, reprises et pages : la requête y est répétée à dessein.
+bool isBatching(const std::string& name) {
+    const std::string lower = lowercase(name);
+    return std::ranges::any_of(
+        std::initializer_list<std::string_view>{"batch", "chunk", "page", "attempt", "retry",
+                                                "retries", "+="},
+        [&](std::string_view part) { return lower.find(part) != std::string::npos; });
+}
+
+/// Liste écrite sur place ou constante : le nombre de tours ne grandit pas avec les données.
+bool isFixedCollection(std::string_view first) {
+    const bool constant = first.size() > 1 && std::ranges::all_of(first, [](char c) {
+        const auto byte = static_cast<unsigned char>(c);
+        return std::isupper(byte) != 0 || std::isdigit(byte) != 0 || c == '_';
+    });
+    return constant || first == "[" || first == "{";
+}
+
+/// « for (x of xs) », « foreach ($xs as $x) », « for _, x := range xs »... Les noms précèdent
+/// le séparateur, sauf en PHP. Une boucle sans séparateur ni compteur (« while ») n'est pas lue.
+std::optional<Loop> readHeader(const Source& source, std::size_t begin, std::size_t end) {
+    Loop loop;
+    std::size_t separator = kNone;
+    for (std::size_t i = begin; i < end; ++i) {
+        const std::string_view text = source.at(i);
+        if (isBatching(std::string(text))) return std::nullopt;
+        const bool splits = text == "of" || text == "in" || text == ":" || text == "as" ||
+                            text == ":=" || text == "=";
+        if (separator == kNone && splits) separator = i;
+    }
+    if (separator == kNone) return std::nullopt;
+    const std::string_view kind = source.at(separator);
+    std::size_t collection = separator + 1;
+    if (source.at(collection) == "range") ++collection;
+    if (kind != "as" && kind != "=" && isFixedCollection(source.at(collection))) {
+        return std::nullopt;
+    }
+    for (std::size_t i = kind == "as" ? separator + 1 : begin;
+         i < (kind == "as" ? end : separator); ++i) {
+        const Token& token = source.lexed.tokens[i];
+        if (token.kind == TokenKind::Identifier && token.text != "_") {
+            loop.names.emplace(token.text);
+        }
+    }
+    return loop.names.empty() ? std::nullopt : std::optional(loop);
+}
+
+/// « for x in xs: » : le corps est plus en retrait que le « for ».
+std::optional<Loop> pythonLoop(const Source& source, std::size_t at) {
+    const auto indentOf = [&](std::size_t i) {
+        const std::size_t offset = source.lexed.tokens[i].offset;
+        std::size_t start = source.text.rfind('\n', offset);
+        start = start == std::string_view::npos ? 0 : start + 1;
+        return source.text.find_first_not_of(" \t", start) - start;
+    };
+    const std::size_t offset = source.lexed.tokens[at].offset;
+    const std::size_t indent = indentOf(at);
+    // Un « for » en milieu de ligne est celui d'une compréhension.
+    if (offset < indent || (offset != indent && source.text[offset - indent - 1] != '\n')) {
+        return std::nullopt;
+    }
+    std::size_t colon = at + 1;
+    while (colon < source.size() && source.at(colon) != ":") {
+        if (source.match[colon] != kNone && source.match[colon] > colon) colon = source.match[colon];
+        ++colon;
+    }
+    auto loop = readHeader(source, at + 1, colon);
+    if (!loop) return loop;
+    loop->begin = colon + 1;
+    loop->end = loop->begin;
+    while (loop->end < source.size() && indentOf(loop->end) > indent) ++loop->end;
+    return loop;
+}
+
+/// « for (...) { ... } », avec ou sans parenthèses ni accolades.
+std::optional<Loop> bracedLoop(const Source& source, std::size_t at) {
+    std::size_t begin = at + 1;
+    std::size_t end = begin;
+    std::size_t body = 0;
+    if (source.at(begin) == "await") ++begin;
+    if (source.at(begin) == "(") {
+        if (source.match[begin] == kNone) return std::nullopt;
+        end = source.match[begin];
+        body = end + 1;
+        ++begin;
+    } else {
+        for (end = begin; end < source.size() && source.at(end) != "{"; ++end) {
+            if (source.at(end) == ";") return std::nullopt;
+        }
+        body = end;
+    }
+    auto loop = readHeader(source, begin, end);
+    if (!loop) return loop;
+    loop->begin = body;
+    if (source.at(body) == "{" && source.match[body] != kNone) {
+        loop->end = source.match[body];
+    } else {
+        loop->end = body;
+        while (loop->end < source.size() && source.at(loop->end) != ";") ++loop->end;
+    }
+    return loop;
+}
+
+/// « xs.forEach(x => ...) » et « xs.map(...) ».
+std::optional<Loop> callbackLoop(const Source& source, std::size_t at) {
+    if (at < 2 || source.at(at - 1) != "." || source.at(at + 1) != "(" ||
+        source.match[at + 1] == kNone || isFixedCollection(source.at(at - 2))) {
+        return std::nullopt;
+    }
+    // Une liste écrite sur place : « ["a", "b"].forEach ».
+    if (source.at(at - 2) == "]" && source.match[at - 2] != kNone) {
+        const std::string_view before = source.at(previous(source, source.match[at - 2]));
+        if (before == "=" || before == "(" || before == ";" || before == "of") return std::nullopt;
+    }
+    Loop loop{at + 2, source.match[at + 1], {}};
+    std::size_t arrow = loop.begin;
+    while (arrow < loop.end && source.at(arrow) != "=>") ++arrow;
+    if (arrow >= loop.end) return std::nullopt;
+    for (std::size_t i = loop.begin; i < arrow; ++i) {
+        const Token& token = source.lexed.tokens[i];
+        if (isBatching(std::string(token.text))) return std::nullopt;
+        if (token.kind == TokenKind::Identifier && token.text != "_") {
+            loop.names.emplace(token.text);
+        }
+    }
+    return loop.names.empty() ? std::nullopt : std::optional(loop);
+}
+
+/// Les mots d'une interpolation ou d'un texte citant l'un des noms.
+bool cites(std::string_view text, const std::string& name) {
+    for (const std::string_view opening : {"{", "$"}) {
+        const std::string part = std::string(opening) + name;
+        for (auto at = text.find(part); at != std::string_view::npos;
+             at = text.find(part, at + 1)) {
+            const std::size_t after = at + part.size();
+            if (after >= text.size() ||
+                (std::isalnum(static_cast<unsigned char>(text[after])) == 0 &&
+                 text[after] != '_')) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool mentionsAny(const Source& source, std::size_t begin, std::size_t end,
+                 const std::set<std::string>& names) {
+    for (std::size_t i = begin; i < end; ++i) {
+        const Token& token = source.lexed.tokens[i];
+        if (token.kind == TokenKind::String) {
+            if (std::ranges::any_of(names, [&](const auto& n) { return cites(token.text, n); })) {
+                return true;
+            }
+        } else if (names.contains(std::string(token.text))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<Loop> loopsOf(const Source& source) {
+    const bool python = source.path.ends_with(".py");
+    std::vector<Loop> loops;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const std::string_view text = source.at(i);
+        std::optional<Loop> loop;
+        if (text == "for" || text == "foreach") {
+            loop = python ? pythonLoop(source, i) : bracedLoop(source, i);
+        } else if (text == "forEach" || text == "map" || text == "flatMap") {
+            loop = callbackLoop(source, i);
+        }
+        if (!loop) continue;
+        // Ce que le corps tire d'un nom propre au tour l'est aussi : « id = row.id ».
+        for (std::size_t j = loop->begin + 1; j + 1 < loop->end; ++j) {
+            if (source.at(j) != "=" && source.at(j) != ":=") continue;
+            std::size_t stop = j + 1;
+            while (stop < loop->end && source.at(stop) != ";" &&
+                   source.lexed.tokens[stop].line == source.lexed.tokens[j].line) {
+                ++stop;
+            }
+            if (mentionsAny(source, j + 1, stop, loop->names)) {
+                loop->names.emplace(source.at(j - 1));
+            }
+        }
+        loops.push_back(std::move(*loop));
+    }
+    return loops;
+}
+
+/// Une lecture d'une table, sans verrou posé exprès.
+bool isLookup(const Words& words) {
+    const std::string& verb = words.front().text;
+    if (verb != "select" && verb != "with") return false;
+    bool reads = false;
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        const std::string& text = words[i].text;
+        if (text == "from") reads = true;
+        if (text == "updlock" || text == "insert" || text == "delete" ||
+            (text == "update" && i > 0)) {
+            return false;
+        }
+    }
+    return reads;
+}
+
+void queryInLoopRule(const RuleContext& context) {
+    for (const FileInfo& file : context.project().files) {
+        if (isSkipped(file.path)) continue;
+        const Source source = readSource(context, file.path);
+        const std::vector<Literal> literals = literalsOf(source);
+        if (literals.empty()) continue;
+        const std::vector<Loop> loops = loopsOf(source);
+        std::set<std::size_t> reported;
+        for (const Literal& literal : literals) {
+            if (!isLookup(literal.words)) continue;
+            for (const std::size_t call : executionsOf(source, context.project(), literal)) {
+                const std::size_t close = source.match[call];
+                if (close == kNone) continue;
+                const bool perItem = std::ranges::any_of(loops, [&](const Loop& loop) {
+                    return call >= loop.begin && call < loop.end &&
+                           mentionsAny(source, call, close, loop.names);
+                });
+                if (!perItem || !reported.insert(call).second) continue;
+                const FunctionInfo* function = innermost(context.project(), file.path,
+                                                         source.lexed.tokens[call].offset);
+                context.report({file.path, source.lexed.tokens[call].line, 1},
+                               "Requête exécutée à chaque tour de boucle : autant d'allers-retours "
+                               "vers la base que d'éléments",
+                               "Charger tous les éléments en une requête (IN, jointure), puis les "
+                               "répartir",
+                               function ? function->id : std::string{});
+            }
+        }
+    }
+}
+
 }  // namespace
 
 void addQueryRules(RuleSet& rules) {
@@ -368,6 +613,8 @@ void addQueryRules(RuleSet& rules) {
     using enum Severity;
     addRule(rules, {"bug-unfiltered-write", "UPDATE ou DELETE sans WHERE", Bug, Warning},
             unfilteredWriteRule);
+    addRule(rules, {"perf-query-in-loop", "Requête exécutée dans une boucle", Performance, Info},
+            queryInLoopRule);
 }
 
 }  // namespace dragon_eyes
