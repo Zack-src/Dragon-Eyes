@@ -13,18 +13,6 @@ namespace {
 
 /// Les expressions plus profondes que cela sont tenues pour variables.
 constexpr unsigned kMaxDepth = 64;
-constexpr std::size_t kDetailLength = 60;
-
-std::string excerpt(TSNode node, const SecurityScope& scope) {
-    std::string text(textOf(node, scope.source));
-    std::erase_if(text, [](char c) { return c == '\n' || c == '\r'; });
-    if (text.size() <= kDetailLength) return text;
-    std::size_t end = kDetailLength;
-    // Ne pas couper un caractère UTF-8 en deux.
-    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;
-    return text.substr(0, end) + "...";
-}
-
 /// COMPENSABLE, TABLES.user : par convention, une valeur fixée par le programme.
 bool isConstantName(std::string_view name) {
     return name.size() > 1 && std::ranges::all_of(name, [](char c) {
@@ -189,7 +177,7 @@ void checkQuery(TSNode node, const SecurityScope& scope, std::vector<Finding>& f
     if (type != "template_string" && !concatenation) return;
     const Composed query = composedOf(node, scope, 0);
     if (query.variable && looksLikeSql(query.fixed, isQueryArgument(node, scope))) {
-        found.push_back({FactKind::ConcatenatedQuery, excerpt(node, scope)});
+        found.push_back({FactKind::ConcatenatedQuery, excerpt(node, scope.source)});
     }
 }
 
@@ -204,11 +192,11 @@ void checkJsxHtml(TSNode node, const SecurityScope& scope, std::vector<Finding>&
     if (typeOf(value) == "object") {
         for (const TSNode pair : childrenOf(value)) {
             if (typeOf(pair) == "pair" && !isSafe(field(pair, "value"), scope, 0)) {
-                found.push_back({FactKind::UnsafeHtml, excerpt(field(pair, "value"), scope)});
+                found.push_back({FactKind::UnsafeHtml, excerpt(field(pair, "value"), scope.source)});
             }
         }
     } else if (!ts_node_is_null(value)) {
-        found.push_back({FactKind::UnsafeHtml, excerpt(value, scope)});
+        found.push_back({FactKind::UnsafeHtml, excerpt(value, scope.source)});
     }
 }
 
@@ -218,7 +206,7 @@ void checkAssignment(TSNode node, const SecurityScope& scope, std::vector<Findin
     const std::string_view property = textOf(field(left, "property"), scope.source);
     const bool html = property == "innerHTML" || property == "outerHTML";
     if (html && !isSafe(field(node, "right"), scope, 0)) {
-        found.push_back({FactKind::UnsafeHtml, excerpt(node, scope)});
+        found.push_back({FactKind::UnsafeHtml, excerpt(node, scope.source)});
     }
 }
 
@@ -268,11 +256,11 @@ void checkCall(TSNode node, const SecurityScope& scope, std::vector<Finding>& fo
     const TSNode callee = field(node, "function");
     const std::size_t html = htmlArgument(textOf(callee, scope.source));
     if (evaluatesText(node, scope)) {
-        found.push_back({FactKind::DynamicCode, excerpt(node, scope)});
+        found.push_back({FactKind::DynamicCode, excerpt(node, scope.source)});
     } else if (runsShell(callee, scope) && !isSafe(arguments.front(), scope, 0)) {
-        found.push_back({FactKind::ShellCommand, excerpt(arguments.front(), scope)});
+        found.push_back({FactKind::ShellCommand, excerpt(arguments.front(), scope.source)});
     } else if (html < arguments.size() && !isSafe(arguments[html], scope, 0)) {
-        found.push_back({FactKind::UnsafeHtml, excerpt(node, scope)});
+        found.push_back({FactKind::UnsafeHtml, excerpt(node, scope.source)});
     }
 }
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -17,7 +18,13 @@ using Tree = std::unique_ptr<TSTree, TreeDeleter>;
 /// Arbre syntaxique, avec la grammaire choisie d'après l'extension. Nul si illisible.
 Tree parse(std::string_view path, std::string_view source);
 
+/// Arbre d'un texte selon la grammaire donnée.
+Tree parseWith(const TSLanguage* grammar, std::string_view source);
+
 std::vector<TSNode> childrenOf(TSNode node);
+
+/// Texte d'un nœud sur une ligne, abrégé, pour un message.
+std::string excerpt(TSNode node, std::string_view source);
 
 inline std::string_view typeOf(TSNode node) {
     return ts_node_is_null(node) ? std::string_view{} : std::string_view{ts_node_type(node)};

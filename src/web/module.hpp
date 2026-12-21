@@ -39,6 +39,7 @@ struct Module {
     std::map<std::string, std::string> exports;  ///< Nom exporté -> nom local.
     std::vector<std::vector<std::string>> bindings;  ///< Par inclusion : noms qu'elle apporte.
     std::set<std::string> unguarded;  ///< Fonctions async qui laissent sortir leurs erreurs.
+    std::set<std::string> attributes;  ///< Noms lus après un point (moteur générique).
     bool broken = false;                             ///< Erreurs de syntaxe.
 };
 

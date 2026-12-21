@@ -25,11 +25,15 @@ const TSLanguage* grammarFor(std::string_view path) {
 
 }  // namespace
 
-Tree parse(std::string_view path, std::string_view source) {
+Tree parseWith(const TSLanguage* grammar, std::string_view source) {
     const std::unique_ptr<TSParser, void (*)(TSParser*)> parser(ts_parser_new(), ts_parser_delete);
-    if (!ts_parser_set_language(parser.get(), grammarFor(path))) return nullptr;
+    if (!ts_parser_set_language(parser.get(), grammar)) return nullptr;
     return Tree(ts_parser_parse_string(parser.get(), nullptr, source.data(),
                                        static_cast<uint32_t>(source.size())));
+}
+
+Tree parse(std::string_view path, std::string_view source) {
+    return parseWith(grammarFor(path), source);
 }
 
 std::vector<TSNode> childrenOf(TSNode node) {
@@ -43,6 +47,17 @@ std::vector<TSNode> childrenOf(TSNode node) {
     }
     ts_tree_cursor_delete(&cursor);
     return children;
+}
+
+std::string excerpt(TSNode node, std::string_view source) {
+    constexpr std::size_t kLength = 60;
+    std::string text(textOf(node, source));
+    std::erase_if(text, [](char c) { return c == '\n' || c == '\r'; });
+    if (text.size() <= kLength) return text;
+    std::size_t end = kLength;
+    // Ne pas couper un caractère UTF-8 en deux.
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;
+    return text.substr(0, end) + "...";
 }
 
 }  // namespace dragon_eyes::web

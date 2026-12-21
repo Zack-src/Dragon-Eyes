@@ -8,7 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include "util/files.hpp"
-#include "util/parallel.hpp"
+#include "web/frontend.hpp"
 #include "web/module.hpp"
 #include "web/syntax.hpp"
 
@@ -238,14 +238,15 @@ public:
         for (auto& module : modules_) {
             local_.clear();
             for (const auto& function : module.functions) local_.emplace(function.name, &function);
-            for (std::size_t i = 0; i < module.functions.size(); ++i) {
-                link(module, module.functions[i], module.references[i]);
-            }
-            for (const auto& reference : module.topLevel) {
-                for (const auto* target : targets(module, nullptr, reference)) {
-                    module.file.references.push_back(target->id);
-                }
-            }
+            web::linkReferences(
+                module,
+                [&](const FunctionInfo* caller, const web::Reference& reference) {
+                    return targets(module, caller, reference);
+                },
+                [&](Call& call, const web::Reference& reference, const FunctionInfo& target) {
+                    call.onSelf = reference.object == "this";
+                    call.discarded = reference.discarded && unguarded_.contains(target.id);
+                });
             for (const auto& [position, name] : module.bases) {
                 if (const ClassInfo* base = findClass(module, name)) {
                     module.classes[position].bases.push_back({base->id, base->name, false});
@@ -306,25 +307,6 @@ private:
         return found;
     }
 
-    void link(const web::Module& module, FunctionInfo& function,
-              const std::vector<web::Reference>& references) const {
-        for (const auto& reference : references) {
-            for (const FunctionInfo* target : targets(module, &function, reference)) {
-                if (target->id == function.id && !reference.call) continue;
-                function.references.push_back(target->id);
-                if (!reference.call) continue;
-                Call call;
-                call.calleeId = target->id;
-                call.calleeName = target->qualifiedName;
-                call.location = reference.location;
-                call.loopDepth = reference.loopDepth;
-                call.onSelf = reference.object == "this";
-                call.discarded = reference.discarded && unguarded_.contains(target->id);
-                function.calls.push_back(std::move(call));
-            }
-        }
-    }
-
     const ClassInfo* findClass(const web::Module& module, const std::string& name) const {
         const web::Module* from = &module;
         std::string local = name;
@@ -346,63 +328,23 @@ private:
     std::set<std::string> unguarded_;
 };
 
-template <typename T>
-void append(std::vector<T>& to, std::vector<T>& from) {
-    std::ranges::move(from, std::back_inserter(to));
-}
-
 }  // namespace
 
 std::vector<fs::path> findWebSources(const fs::path& target, const Config& config) {
-    std::vector<fs::path> found;
-    std::error_code error;
-    if (!fs::is_directory(target, error)) {
-        if (isWebFile(target) && fs::is_regular_file(target, error)) found.push_back(target);
-        return found;
-    }
-    const std::vector<std::string> exclude = webExclusions(config);
-    fs::recursive_directory_iterator it(target, fs::directory_options::skip_permission_denied,
-                                        error);
-    for (const fs::recursive_directory_iterator end; !error && it != end; it.increment(error)) {
-        std::error_code ignored;
-        if (isExcluded(exclude, toUtf8(it->path().lexically_relative(target)))) {
-            if (it->is_directory(ignored)) it.disable_recursion_pending();
-            continue;
-        }
-        if (it->is_regular_file(ignored) && isAnalyzable(it->path())) found.push_back(it->path());
-    }
-    std::ranges::sort(found);
-    return found;
+    return web::walkSources(target, webExclusions(config), isAnalyzable);
 }
 
 void parseWebSources(const std::vector<fs::path>& files, const Config& config, Project& project,
                      std::vector<std::string>& notes) {
     const fs::path root = fromUtf8(project.root);
-    std::vector<web::Module> modules(files.size());
-    parallelFor(files.size(), config.jobs, [&](std::size_t i) {
-        std::string path = relativeTo(root, files[i]);
-        if (path.empty()) path = toUtf8(files[i]);
-        modules[i] = web::readModule(path, readFile(files[i]).value_or(""));
-    });
-
+    std::vector<web::Module> modules = web::readModules(
+        files, root, config.jobs,
+        [](const fs::path&, const std::string& path, const std::string& text) {
+            return web::readModule(path, text);
+        });
     const Resolver resolver(root, modules);
     Linker(modules, resolver).run();
-
-    std::size_t broken = 0;
-    std::string example;
-    for (auto& module : modules) {
-        if (module.broken && broken++ == 0) example = module.file.path;
-        project.files.push_back(std::move(module.file));
-        append(project.functions, module.functions);
-        append(project.classes, module.classes);
-        append(project.globals, module.globals);
-    }
-    project.units += modules.size();
-    project.incompleteUnits += broken;
-    if (broken > 0) {
-        notes.push_back(std::to_string(broken) +
-                        " fichier(s) web lus partiellement (syntaxe), par exemple " + example);
-    }
+    web::addModules(modules, project, notes);
 }
 
 }  // namespace dragon_eyes
