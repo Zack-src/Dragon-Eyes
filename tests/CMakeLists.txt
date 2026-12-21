@@ -1,5 +1,5 @@
 add_executable(dragon_eyes_tests main.cpp test_analysis.cpp test_crossfile.cpp test_graph.cpp test_practices.cpp test_profile.cpp test_project.cpp
-                                 test_report.cpp test_sanitizer.cpp test_util.cpp test_web.cpp test_generic.cpp test_languages.cpp)
+                                 test_report.cpp test_sanitizer.cpp test_util.cpp test_web.cpp test_generic.cpp test_languages.cpp test_schema.cpp)
 target_link_libraries(dragon_eyes_tests PRIVATE dragon_eyes_core dragon_eyes_options)
 target_compile_definitions(dragon_eyes_tests
                            PRIVATE FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
