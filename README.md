@@ -103,6 +103,12 @@ React : hooks sous condition ou après un retour (`bug-hook-order`), dépendance
 `async`, liste sans `key` ou indexée par position, composant défini dans un composant, et
 chargement relancé dont la réponse tardive n'est pas écartée (`bug-stale-response`).
 
+Composants : quand un `Button`, `TextField`, `Select`, `DataTable` ou `Dialog` du projet est importé
+par au moins deux fichiers, la balise écrite à la main ailleurs est signalée (`maint-raw-element`).
+Ils sont reconnus à leur nom ; le dossier `ui` ou `components` qui les contient est exempté. Une
+balise qui reprend au moins 60 % des classes d'une variante (table `variants` du composant, ou à
+défaut son style de base) est signalée à part, avec la variante à employer (`maint-copied-style`).
+
 Pas encore : Svelte et Vue. Sans les
 types, les appels ne sont reliés que par les noms et les imports : un appel sur un objet
 quelconque n'apparaît pas dans le graphe.
