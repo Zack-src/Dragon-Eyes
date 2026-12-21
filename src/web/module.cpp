@@ -44,13 +44,21 @@ bool isWrapper(std::string_view callee) {
     return names.contains(callee);
 }
 
+/// « console.error(await response.json()) » : l'attente ne sert qu'à écrire un journal.
+bool isLogCall(TSNode node, std::string_view source) {
+    if (typeOf(node) != "call_expression") return false;
+    const std::string_view receiver = textOf(field(field(node, "function"), "object"), source);
+    return receiver == "console" || receiver == "logger";
+}
+
 /// Vrai si une attente ne sert pas de condition : « if (await run()) » attend un succès ou un
 /// échec, ce qui suppose les erreurs déjà rattrapées.
-bool awaitsOutsideTests(TSNode function) {
+bool awaitsOutsideTests(TSNode function, std::string_view source) {
     std::vector<TSNode> pending{field(function, "body")};
     while (!pending.empty()) {
         const TSNode node = pending.back();
         pending.pop_back();
+        if (isLogCall(node, source)) continue;
         if (typeOf(node) == "await_expression") {
             TSNode up = ts_node_parent(node);
             if (typeOf(up) != "parenthesized_expression" ||
@@ -64,14 +72,14 @@ bool awaitsOutsideTests(TSNode function) {
 }
 
 /// Fonction async sans try à la racine de son corps : son échec remonte à l'appelant.
-bool leaksErrors(TSNode function) {
+bool leaksErrors(TSNode function, std::string_view source) {
     const bool async = std::ranges::any_of(
         childrenOf(function), [](TSNode child) { return typeOf(child) == "async"; });
     if (!async) return false;
     const bool guarded = std::ranges::any_of(
         childrenOf(field(function, "body")),
         [](TSNode statement) { return typeOf(statement) == "try_statement"; });
-    return !guarded && awaitsOutsideTests(function);
+    return !guarded && awaitsOutsideTests(function, source);
 }
 
 bool isClassMember(std::string_view type, std::string_view parent) {
@@ -568,7 +576,7 @@ private:
         Unit inner;
         inner.index = module_.functions.size();
         inner.owner = type == "arrow_function" || method ? outer.owner : kNone;
-        if (leaksErrors(node)) module_.unguarded.insert(info.id);
+        if (leaksErrors(node, code_)) module_.unguarded.insert(info.id);
         module_.functions.push_back(std::move(info));
         module_.references.emplace_back();
         module_.flows.push_back(analyzeFlow(node, module_.file.path, code_));
